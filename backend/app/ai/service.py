@@ -1,0 +1,164 @@
+"""Единая точка вызова ИИ-агентов.
+
+Один вызов run():
+1. выбирает модель по агенту и тарифу;
+2. отправляет запрос;
+3. достаёт JSON и проверяет его Pydantic-схемой;
+4. если не вышло — один повтор: модели показывают её ответ и ошибку и просят только исправленный JSON;
+5. пишет одну строку в журнал ai_requests: агент, модель, токены, задержка, parsed_ok, retried.
+"""
+
+import enum
+import logging
+import time
+from dataclasses import dataclass
+from typing import Protocol, TypeVar
+from uuid import UUID
+
+from pydantic import BaseModel, ValidationError
+from sqlalchemy import Engine, text
+
+from app.ai.jsonparse import BadJSON, extract_json
+from app.ai.llm import LLM, AIUnavailable, Message
+from app.config import get_settings
+
+log = logging.getLogger(__name__)
+T = TypeVar("T", bound=BaseModel)
+
+
+class Agent(enum.StrEnum):
+    strategist = "strategist"
+    planner = "planner"
+    decomposer = "decomposer"
+    assistant = "assistant"
+    profiler = "profiler"
+    interviewer = "interviewer"
+
+
+# Pro: стратегии, план и профиль — основная модель, остальное — быстрая (раздел 3.2 отчёта).
+# Бесплатный тариф: всё на быстрой модели.
+PRO_MAIN = {Agent.strategist, Agent.planner, Agent.profiler}
+
+
+class AIBadOutput(Exception):
+    """Модель дважды вернула ответ, который не проходит проверку."""
+
+
+@dataclass
+class RequestRecord:
+    user_id: UUID | None
+    agent: Agent
+    model: str
+    input_tokens: int
+    output_tokens: int
+    latency_ms: int
+    parsed_ok: bool
+    retried: bool
+
+
+class RequestLog(Protocol):
+    def write(self, rec: RequestRecord) -> None: ...
+
+
+class MemoryLog:
+    def __init__(self):
+        self.records: list[RequestRecord] = []
+
+    def write(self, rec: RequestRecord) -> None:
+        self.records.append(rec)
+
+
+class DbLog:
+    def __init__(self, engine: Engine):
+        self.engine = engine
+
+    def write(self, rec: RequestRecord) -> None:
+        try:
+            with self.engine.begin() as c:
+                c.execute(
+                    text(
+                        "INSERT INTO ai_requests (user_id, agent, model, input_tokens, output_tokens, "
+                        "latency_ms, parsed_ok, retried) VALUES (:user_id, :agent, :model, :input_tokens, "
+                        ":output_tokens, :latency_ms, :parsed_ok, :retried)"
+                    ),
+                    {**rec.__dict__, "agent": rec.agent.value},
+                )
+        except Exception:
+            # журнал не должен ронять ответ пользователю
+            log.exception("не удалось записать ai_requests")
+
+
+def model_for(agent: Agent, tier: str) -> str:
+    s = get_settings()
+    return s.model_main if tier == "pro" and agent in PRO_MAIN else s.model_fast
+
+
+def _short(err: Exception) -> str:
+    if isinstance(err, ValidationError):
+        parts = [f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in err.errors()[:5]]
+        return "; ".join(parts)
+    return str(err)[:300]
+
+
+class AIService:
+    def __init__(self, llm: LLM, request_log: RequestLog):
+        self.llm = llm
+        self.log = request_log
+
+    def run(
+        self,
+        agent: Agent,
+        *,
+        system: str,
+        prompt: str,
+        schema: type[T],
+        user_id: UUID | None = None,
+        tier: str = "free",
+        max_tokens: int = 4000,
+    ) -> T:
+        model = model_for(agent, tier)
+        messages = [Message("user", prompt)]
+        tokens_in = tokens_out = 0
+        retried = False
+        started = time.monotonic()
+
+        def record(ok: bool) -> None:
+            self.log.write(
+                RequestRecord(
+                    user_id,
+                    agent,
+                    model,
+                    tokens_in,
+                    tokens_out,
+                    int((time.monotonic() - started) * 1000),
+                    ok,
+                    retried,
+                )
+            )
+
+        for attempt in (1, 2):
+            try:
+                out = self.llm.complete(model=model, system=system, messages=messages, max_tokens=max_tokens)
+            except AIUnavailable:
+                record(False)
+                raise
+            tokens_in += out.input_tokens
+            tokens_out += out.output_tokens
+            try:
+                result = schema.model_validate(extract_json(out.text))
+                record(True)
+                return result
+            except (BadJSON, ValidationError) as err:
+                if attempt == 2:
+                    record(False)
+                    raise AIBadOutput(_short(err)) from err
+                retried = True
+                messages += [
+                    Message("assistant", out.text),
+                    Message(
+                        "user",
+                        f"Ответ не прошёл проверку: {_short(err)}. "
+                        "Пришли только исправленный JSON по той же схеме, без пояснений и без ```.",
+                    ),
+                ]
+        raise AssertionError("недостижимо")

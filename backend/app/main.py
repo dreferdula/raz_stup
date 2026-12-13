@@ -4,8 +4,11 @@
 Документация API:        http://localhost:8000/docs
 """
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 
+from app.ai.llm import AIUnavailable
+from app.ai.service import AIBadOutput
 from app.api import health
 from app.config import get_settings
 
@@ -18,6 +21,17 @@ def create_app() -> FastAPI:
         description="Цель → стратегии → этапы → задачи на каждый день.",
     )
     app.include_router(health.router)
+
+    @app.exception_handler(AIUnavailable)
+    def ai_unavailable(_: Request, exc: AIUnavailable) -> JSONResponse:
+        return JSONResponse(
+            status_code=503, content={"detail": "ИИ временно недоступен, попробуйте через минуту"}
+        )
+
+    @app.exception_handler(AIBadOutput)
+    def ai_bad_output(_: Request, exc: AIBadOutput) -> JSONResponse:
+        return JSONResponse(status_code=502, content={"detail": "ИИ ответил некорректно, попробуйте ещё раз"})
+
     return app
 
 
