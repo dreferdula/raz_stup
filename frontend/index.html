@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ступени</title>
+<meta name="claude:search" content="Ступени — ИИ-планировщик больших целей. Вы вводите цель, срок и сколько времени есть в день, приложение предлагает несколько стратегий, раскладывает выбранную на этапы и конкретные задачи с оценкой эффективности и цветом сложности и собирает расписание на каждый день. Встроенный помощник меняет план по просьбе в чате, а личный профиль, собранный через ИИ-интервью, учитывается при составлении стратегий. Есть опыт, уровни и достижения, как в играх. Похоже на трекер задач и планировщик целей с декомпозицией.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#ecebf3);--mute:light-dark(#5b6072,#9ba1b6);--line:light-dark(#e2e4ec,#272b40);--soft:light-dark(#f4f5f9,#151829);--acc:light-dark(#1d2bd8,#8d96ff);--accs:light-dark(#e9ebff,#1c2152);--onacc:light-dark(#ffffff,#0d0e18);--g:#1f9d55;--y:#d99a00;--r:#d93a2b;--serif:'Spectral',Georgia,serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:var(--serif);font-weight:500;line-height:1.1;margin:0}
+p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 16px;min-height:44px;font-weight:500}
+.btn:hover{border-color:var(--acc)}.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--onacc)}.btn.sm{min-height:36px;padding:6px 12px;font-size:14px}.btn:disabled{opacity:.55;cursor:default}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;display:inline-block}.dot.g{background:var(--g)}.dot.y{background:var(--y)}.dot.r{background:var(--r)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-view="plan">
+
+<style>
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px max(16px,calc((100vw - 1320px)/2));background:var(--bg);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-size:24px;font-weight:600;margin-right:auto}
+.brand svg{width:30px;height:30px}
+#planSel{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:6px 10px;max-width:280px;font-size:14px}
+.pill{font-size:13px;padding:6px 10px;border-radius:99px;background:var(--soft);color:var(--mute);display:flex;align-items:center;gap:6px}
+.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mute)}.pill.on::before{background:var(--g)}.pill.off::before{background:var(--y)}
+.seg{display:none}
+@media(max-width:999px){.top{position:static}.seg{display:flex;gap:4px;padding:8px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:4;background:var(--bg)}.seg button{flex:1;min-height:40px;border:0;border-radius:8px;background:none;font-weight:500;color:var(--mute)}.seg button.on{background:var(--accs);color:var(--acc)}#planSel{max-width:160px}}
+</style>
+<claude-header class="top">
+  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 27h7v-6h6v-6h6V9h5" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="28" cy="5" r="3" fill="var(--acc)"/></svg>Ступени</div>
+  <select id="planSel" aria-label="Мои цели"></select>
+  <span id="aiPill" class="pill">ИИ подключается…</span>
+  <button class="btn sm lvl" id="lvlBtn" data-act="ach" aria-label="Уровень и достижения"><b id="lvlN">Ур. 1</b><span class="lbar"><i id="lvlBar"></i></span><span id="lvlXp">0 XP</span></button>
+  <button class="btn sm" data-act="profile" id="profBtn">Мой профиль</button>
+  <button class="btn pri sm" data-act="compose">Новая цель</button>
+</claude-header>
+<nav class="seg" id="seg"><button data-act="view" data-v="plan" class="on">План</button><button data-act="view" data-v="days">По дням</button><button data-act="view" data-v="chat">Помощник</button></nav>
+
+<style>
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:32px;max-width:1320px;margin:0 auto;padding:24px 16px 64px}
+@media(max-width:999px){.wrap{grid-template-columns:minmax(0,1fr);padding-top:16px}body:not([data-view=plan]) main{display:none}body[data-view=plan] aside{display:none}}
+main{display:flex;flex-direction:column;gap:32px}
+.demo{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between;background:var(--accs);border-radius:12px;padding:12px 16px;font-size:15px}
+.kick{font-size:13px;color:var(--mute);font-weight:500;margin-bottom:6px}
+.goal h1{font-size:clamp(28px,3.4vw,42px);line-height:1.08;max-width:30ch}
+#planView{display:flex;flex-direction:column;gap:36px}#planView[hidden]{display:none}
+.ctx{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.ctx span{font-size:14px;background:var(--soft);border-radius:8px;padding:5px 10px}
+.warn{margin-top:14px;border-left:3px solid var(--y);padding:4px 0 4px 12px;font-size:15px;max-width:70ch}
+.sh{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}.sh h2{font-size:28px}.sh p{color:var(--mute);font-size:15px}
+</style>
+<div class="wrap">
+<main id="main">
+
+<style>
+#compose{display:none;max-width:760px}#compose.on{display:block}
+#compose h1{font-size:clamp(32px,4vw,46px)}#compose .lead{color:var(--mute);margin:10px 0 24px;max-width:60ch}
+.fld{display:block;margin-bottom:18px}.fld>span{display:block;font-weight:500;margin-bottom:6px;font-size:15px}
+.fld textarea,.fld input,.fld select{width:100%;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--bg);font-size:16px}
+.fld textarea{min-height:110px;resize:vertical;font-size:18px}
+.exs{display:flex;flex-wrap:wrap;gap:8px;margin:-6px 0 20px}.exs button{border:1px dashed var(--line);background:none;border-radius:99px;padding:6px 12px;font-size:14px;color:var(--mute)}.exs button:hover{color:var(--acc);border-color:var(--acc)}
+.row3{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px}
+.lv{display:flex;flex-wrap:wrap;gap:8px}.lv label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:44px;font-size:15px}.lv label:has(input:checked){border-color:var(--acc);background:var(--accs)}
+.acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px}
+#gStatus{color:var(--mute);font-size:15px;margin-top:12px;min-height:24px}
+</style>
+<section id="compose" aria-label="Новая цель">
+  <h1>Какую большую цель разложим на шаги?</h1>
+  <p class="lead">Опишите её как есть, своими словами. ИИ предложит несколько стратегий, а выбранную разобьёт на этапы, конкретные задачи и расписание по дням.</p>
+  <form id="goalForm">
+    <label class="fld"><span>Цель</span><textarea id="gGoal" maxlength="400" placeholder="Например: выучить английский до уровня B2 к лету"></textarea></label>
+    <div class="exs"><button type="button" data-act="ex">Сдать сессию без долгов</button><button type="button" data-act="ex">Найти первых 5 клиентов для своего ИИ-агентства</button><button type="button" data-act="ex">Пробежать полумарафон</button><button type="button" data-act="ex">Сделать и запустить мобильное приложение</button></div>
+    <div class="row3">
+      <label class="fld"><span>Срок</span><select id="gWeeks"><option value="2">2 недели</option><option value="4">1 месяц</option><option value="8">2 месяца</option><option value="12" selected>3 месяца</option><option value="16">4 месяца</option><option value="24">полгода</option><option value="52">год</option></select></label>
+      <label class="fld"><span>Время в день</span><select id="gHours"><option value="0.5">30 минут</option><option value="1" selected>1 час</option><option value="1.5">1,5 часа</option><option value="2">2 часа</option><option value="3">3 часа</option><option value="4">4 часа</option></select></label>
+    </div>
+    <div class="fld"><span>Ваш уровень в этом сейчас</span><div class="lv"><label><input type="radio" name="lvl" value="Новичок" checked>Новичок</label><label><input type="radio" name="lvl" value="Есть немного опыта">Есть немного опыта</label><label><input type="radio" name="lvl" value="Уверенный">Уверенный</label></div></div>
+    <label class="fld"><span>Что вам обычно даётся тяжело? <small style="color:var(--mute);font-weight:400">необязательно</small></span><input id="gHard" maxlength="200" placeholder="Например: звонить людям, писать тексты, вставать рано"></label>
+    <p id="gProf" class="pnote"></p>
+    <div class="acts"><button class="btn pri" id="gGo" type="submit">Разложить на шаги</button><button class="btn" type="button" data-act="cancel">Отмена</button></div>
+    <p id="gStatus" role="status"></p>
+  </form>
+</section>
+
+<style>
+#profileView{display:none;max-width:860px}#profileView.on{display:block}
+#profileView h1{font-size:clamp(30px,3.6vw,42px)}#profileView .lead{color:var(--mute);margin:10px 0 20px;max-width:62ch}
+#pAbout{width:100%;min-height:170px;border:1px solid var(--line);border-radius:12px;padding:14px;font-size:17px;background:var(--bg);resize:vertical}
+.mic{display:inline-flex;align-items:center;gap:8px}.mic[hidden]{display:none}.mic svg{width:18px;height:18px}.mic.rec{border-color:var(--r);color:var(--r)}
+#micLive{color:var(--mute);font-style:italic;font-size:15px;min-height:22px;margin-top:6px}
+.pnote{font-size:14px;color:var(--mute);margin:-6px 0 12px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px;margin-top:22px}
+.pc{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--bg)}
+.pc h3{font-family:Inter,system-ui,sans-serif;font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.pc ul{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.pc li{display:flex;align-items:center;gap:4px;background:var(--soft);border-radius:8px;padding:4px 4px 4px 10px;font-size:14px}
+.pc li button{border:0;background:none;color:var(--mute);width:28px;height:28px;border-radius:6px;font-size:16px}.pc li button:hover{color:var(--r)}
+.pc .none{color:var(--mute);font-size:14px;background:none;padding:0}
+.padd{display:flex;gap:6px}.padd input{flex:1;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:16px;min-height:36px;background:var(--bg)}
+.psum{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;background:var(--bg)}
+.priv{font-size:13.5px;color:var(--mute);margin-top:20px;max-width:70ch}
+.phints{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}.phints button{border:1px dashed var(--line);background:none;border-radius:99px;padding:6px 12px;font-size:14px;color:var(--mute)}.phints button:hover{color:var(--acc);border-color:var(--acc)}
+#profBtn.filled::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--g);display:inline-block;margin-right:6px}
+</style>
+<section id="profileView" aria-label="Мой профиль">
+  <h1>Мой профиль</h1>
+  <p class="lead">ИИ опирается на профиль, когда выбирает стратегии, решает, какие задачи для вас сложные, и подбирает размер шагов.</p>
+  <div id="ivBox"></div>
+  <details class="free" id="freeBox"><summary>Или расскажите о себе в свободной форме</summary>
+  <textarea id="pAbout" maxlength="4000" placeholder="Например: работаю дизайнером, хорошо делаю визуал и быстро осваиваю программы. Тяжело даются звонки и продажи, в маркетинге почти не разбираюсь. Часто бросаю проекты через пару недель. Лучше всего работается вечером."></textarea>
+  <div id="micLive" aria-live="polite"></div>
+  <div class="phints"><button data-act="phint">Чем я занимаюсь</button><button data-act="phint">В чём я силён</button><button data-act="phint">Что мне даётся тяжело</button><button data-act="phint">Что я часто не доделываю</button><button data-act="phint">Когда мне лучше работается</button></div>
+  <div class="acts">
+    <button class="btn mic" data-act="mic" data-target="pAbout" id="micBtn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg><span>Надиктовать</span></button>
+  </div>
+  </details>
+  <div class="acts" style="margin-top:14px">
+    <button class="btn pri" data-act="parseProfile" id="pGo">Собрать профиль с ИИ</button>
+    <button class="btn" data-act="exProfile">Пример профиля</button>
+    <button class="btn" data-act="closeProfile">К плану</button>
+  </div>
+  <p id="pStatus" role="status" style="color:var(--mute);font-size:15px;margin-top:12px;min-height:22px"></p>
+  <div id="profCards"></div>
+  <p class="priv"><b>Как работает рост.</b> Приложение замечает, что у вас получается, а что откладывается, и предлагает дополнить профиль. В план встраиваются небольшие задачи, которые понемногу прокачивают слабые стороны — начиная с самых маленьких, а за успехи начисляются опыт и достижения.</p>
+  <p class="priv">Профиль видите только вы. Не записывайте сюда диагнозы, финансы и другие личные подробности — для планов они не нужны. <button class="btn sm" data-act="clearProfile">Удалить профиль</button></p>
+</section>
+
+<style>
+.srow{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}
+.sc{flex:0 0 min(300px,82%);scroll-snap-align:start;border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:12px;background:var(--bg)}
+.sc.on{border:2px solid var(--acc);padding:17px;background:linear-gradient(var(--accs),var(--accs)) top/100% 6px no-repeat,var(--bg)}
+.sct{display:flex;gap:10px;align-items:center}.let{width:30px;height:30px;border-radius:8px;background:var(--soft);display:grid;place-items:center;font-weight:600;flex:none}.sc.on .let{background:var(--acc);color:var(--onacc)}
+.sc h3{font-size:21px}.sc>p{font-size:15px}
+.flow{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 0;font-size:13px}
+.flow li{background:var(--soft);border-radius:6px;padding:3px 8px}.flow li+li::before{content:"→";color:var(--mute);margin:0 6px 0 -2px;background:var(--bg);padding-right:6px}
+.flow li+li{margin-left:0}
+.met{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0;font-size:13px;border-top:1px solid var(--line);padding-top:10px}.met dt{color:var(--mute)}.met dd{margin:0;font-weight:500}.met b{font-size:18px}
+.bar{display:block;height:4px;background:var(--soft);border-radius:4px;margin-top:4px}.bar i{display:block;height:100%;background:var(--acc);border-radius:4px}
+.fit,.risk{font-size:14px;color:var(--mute)}.fit b,.risk b{color:var(--ink);font-weight:500}
+.sc details{font-size:14px}.sc summary{cursor:pointer;color:var(--acc);font-weight:500}.sc details p{margin-top:6px}
+.sc .btn{margin-top:auto}
+.confirm{display:flex;align-items:center;flex-wrap:wrap;gap:10px;border:1px solid var(--y);border-radius:12px;padding:12px 16px;margin-bottom:16px;font-size:15px}
+</style>
+<div id="planView"></div>
+
+</main>
+
+<style>
+.plan .sum{max-width:70ch;margin-bottom:18px}
+.pact{display:flex;gap:8px}
+.prog{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;font-size:14px;color:var(--mute)}.pb{flex:1 1 200px;height:8px;background:var(--soft);border-radius:8px;overflow:hidden}.pb i{display:block;height:100%;background:var(--acc)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin-bottom:20px}.legend span{display:flex;align-items:center;gap:6px}
+.stages{list-style:none;margin:0;padding:0}
+.stage{display:grid;grid-template-columns:36px minmax(0,1fr);gap:14px;position:relative;padding-bottom:28px}
+.stage:not(:last-child)::before{content:"";position:absolute;left:17px;top:40px;bottom:4px;width:2px;background:var(--line)}
+.stn{width:36px;height:36px;border-radius:50%;border:2px solid var(--acc);color:var(--acc);display:grid;place-items:center;font-weight:600;background:var(--bg)}
+.stage.full .stn{background:var(--acc);color:var(--onacc)}
+.stb h3{font-size:22px;margin-top:4px}.sg{color:var(--mute);font-size:15px;margin:4px 0 10px}
+.tasks,.sub{list-style:none;margin:0;padding:0}
+.task{border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:var(--bg)}
+.tr{display:flex;align-items:center;gap:4px;padding-left:12px}
+.tr input{width:20px;height:20px;accent-color:var(--acc);flex:none;margin:0}
+.tt{flex:1;display:flex;align-items:center;gap:10px;border:0;background:none;text-align:left;padding:12px 12px 12px 8px;min-height:48px}
+.tn{flex:1;font-size:15px}.tm{font-size:13px;color:var(--mute);white-space:nowrap}
+.imp{font-size:12px;font-weight:600;border-radius:6px;padding:2px 7px;white-space:nowrap;background:var(--soft)}.imp.ih{background:var(--accs);color:var(--acc)}.imp.il{color:var(--mute)}
+.task.dn>.tr .tn{text-decoration:line-through;color:var(--mute)}
+.det{padding:4px 16px 16px 44px;font-size:15px;display:flex;flex-direction:column;gap:8px}.det b{font-weight:600}
+.tip{background:var(--soft);border-radius:8px;padding:8px 12px;font-size:14px}
+.myd{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:14px;color:var(--mute)}
+.dd{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:6px 10px;min-height:36px;font-size:14px;display:flex;align-items:center;gap:6px}
+.dd::before{content:"";width:10px;height:10px;border-radius:50%}.dd.g::before{background:var(--g)}.dd.y::before{background:var(--y)}.dd.r::before{background:var(--r)}
+.dd.on{border-color:var(--ink);font-weight:600;color:var(--ink)}
+.ai-note{font-size:13px;color:var(--mute)}
+.sub{margin:0 12px 12px 36px;border-left:2px solid var(--line);padding-left:10px}.sub .task{margin-bottom:6px}.sub .tt{min-height:42px;padding:8px}
+.empty{color:var(--mute);border:1px dashed var(--line);border-radius:12px;padding:20px}
+.loading{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:12px;padding:20px;font-size:15px}
+.spin{width:20px;height:20px;border:3px solid var(--accs);border-top-color:var(--acc);border-radius:50%;animation:sp 1s linear infinite;flex:none}@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+
+<style>
+aside{position:sticky;top:90px;align-self:start;max-height:calc(100vh - 110px);display:flex;flex-direction:column;border:1px solid var(--line);border-radius:16px;background:var(--soft);overflow:hidden}
+@media(max-width:999px){aside{position:static;max-height:none;border:0;background:none;border-radius:0}.tabs{display:none!important}}
+.tabs{display:flex;gap:4px;padding:8px;border-bottom:1px solid var(--line)}.tabs button{flex:1;border:0;background:none;border-radius:8px;min-height:40px;font-weight:500;color:var(--mute)}.tabs button.on{background:var(--bg);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.pane{overflow-y:auto;padding:16px;display:none;flex-direction:column;gap:12px}.pane.on{display:flex}
+.pane h2{font-size:24px}
+.fitok,.fitno{font-size:14px;border-radius:10px;padding:10px 12px}.fitok{background:color-mix(in srgb,var(--g) 14%,transparent)}.fitno{background:color-mix(in srgb,var(--r) 12%,transparent)}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:14px}.ctl select{border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--bg);min-height:36px}
+.wd{display:flex;gap:4px}.wd button{width:36px;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-size:13px}.wd button.off{background:none;color:var(--mute);text-decoration:line-through;border-style:dashed}
+.day{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.day.today{border-color:var(--acc)}
+.dt{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.dt b{font-size:16px}.dt span{font-size:13px;color:var(--mute)}
+.load{height:4px;background:var(--soft);border-radius:4px;margin:8px 0 6px;overflow:hidden}.load i{display:block;height:100%;background:var(--acc)}.load i.over{background:var(--r)}
+.day ul{list-style:none;margin:0;padding:0}.day li{display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--soft);font-size:14px}
+.day li:first-child{border-top:0}.day li input{margin:2px 0 0;width:18px;height:18px;accent-color:var(--acc);flex:none}.day li .dot{margin-top:4px;width:10px;height:10px}
+.dn{flex:1}.dn small{display:block;color:var(--mute);font-size:12.5px}.dn em{font-style:normal;color:var(--mute)}.dm{color:var(--mute);font-size:13px;white-space:nowrap}
+.day li.ok .dn{text-decoration:line-through;color:var(--mute)}
+.big{color:var(--r);font-size:12.5px}
+.more{font-size:14px;color:var(--mute);text-align:center;padding:8px}
+</style>
+<aside id="aside">
+  <div class="tabs"><button data-act="aside" data-v="days" class="on">По дням</button><button data-act="aside" data-v="chat">Помощник</button></div>
+  <section class="pane on" id="daysPane"></section>
+  <style>
+  #chatPane{padding:0}
+  #msgs{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+  .m{max-width:88%;padding:10px 14px;border-radius:14px;font-size:15px;white-space:pre-wrap}.m.u{align-self:flex-end;background:var(--acc);color:var(--onacc);border-bottom-right-radius:4px}.m.a{align-self:flex-start;background:var(--bg);border:1px solid var(--line);border-bottom-left-radius:4px}
+  .m small{display:block;margin-top:4px;font-size:12.5px;color:var(--mute)}
+  .chint{font-size:13px;color:var(--mute)}
+  #sugs{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 10px}#sugs button{border:1px solid var(--line);background:var(--bg);border-radius:99px;padding:6px 12px;font-size:13.5px}
+  #chatForm{display:flex;gap:8px;padding:12px 16px 16px;border-top:1px solid var(--line)}
+  #chatIn{flex:1;resize:none;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:16px;min-height:46px;max-height:140px;background:var(--bg)}
+  @media(max-width:999px){#chatPane.on{min-height:70vh}}
+  </style>
+  <section class="pane" id="chatPane">
+    <div id="msgs" aria-live="polite"></div>
+    <div id="sugs"><button data-act="sug">Что сделать первым?</button><button data-act="sug">Сделай план полегче</button><button data-act="sug">По выходным я не работаю</button><button data-act="sug">Мне сложно писать незнакомым людям</button></div>
+    <form id="chatForm"><textarea id="chatIn" rows="1" maxlength="600" placeholder="Попросите изменить план…" aria-label="Сообщение помощнику"></textarea><button class="btn pri" type="submit" aria-label="Отправить">→</button></form>
+  </section>
+</aside>
+</div>
+
+<style>
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;max-width:calc(100vw - 32px)}#toast.on{opacity:1}
+</style>
+<div id="toast" role="status"></div>
+<style>
+.lvl{display:flex;align-items:center;gap:8px}.lvl b{font-weight:600}.lbar{width:56px;height:6px;border-radius:6px;background:var(--soft);overflow:hidden;display:block}.lbar i{display:block;height:100%;background:var(--acc)}#lvlXp{color:var(--mute);font-size:13px}
+@media(max-width:999px){#lvlXp,.lbar{display:none}}
+.free{margin:18px 0 0;border:1px solid var(--line);border-radius:12px;padding:12px 16px}.free summary{cursor:pointer;font-weight:500;min-height:28px}.free[open] summary{margin-bottom:12px}
+.ivc{border:1px solid var(--line);border-radius:16px;padding:20px;background:var(--bg)}.ivc h2{font-size:26px;margin-bottom:8px}
+.ivwhy{background:var(--accs);border-radius:10px;padding:10px 14px;margin:12px 0;font-size:15px}
+.ivtop{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--mute);margin-bottom:12px}.ivbar{flex:1;height:6px;background:var(--soft);border-radius:6px;overflow:hidden}.ivbar i{display:block;height:100%;background:var(--acc)}
+.ivhint{color:var(--mute);font-size:15px;margin-bottom:12px}
+.ivc textarea{width:100%;min-height:120px;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:17px;background:var(--bg);resize:vertical}
+.ivq{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--mute);margin:6px 0 12px}.ivmeter{width:120px;height:6px;border-radius:6px;background:var(--soft);overflow:hidden}.ivmeter i{display:block;height:100%}
+.ivfu{border-left:3px solid var(--acc);padding:6px 0 6px 12px;margin:8px 0 12px}.ivfu p{margin-bottom:8px}
+.ivdots{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap}.ivdots i{width:22px;height:6px;border-radius:4px;background:var(--soft)}.ivdots i.on{background:var(--acc)}
+#pop{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:20;width:min(440px,calc(100vw - 24px))}
+.popc{display:flex;gap:14px;align-items:flex-start;background:var(--bg);border:2px solid var(--acc);border-radius:16px;padding:16px;box-shadow:0 12px 40px rgba(0,0,0,.18);animation:popIn .35s ease-out;position:relative}
+.popc.warn{border-color:var(--y)}
+@keyframes popIn{from{transform:translateY(-14px) scale(.96);opacity:0}to{transform:none;opacity:1}}
+.pico{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;flex:none;background:var(--accs);color:var(--acc)}.pico svg{width:30px;height:30px}
+.popc.warn .pico{background:color-mix(in srgb,var(--y) 18%,transparent);color:var(--y);font:700 30px/1 Inter,sans-serif}
+.popc small{display:block;font-size:12.5px;color:var(--mute);font-weight:500}.popc b{display:block;font-size:17px;margin:2px 0 4px;padding-right:24px}.popc p{font-size:14.5px}
+.pxp{display:inline-block;margin-top:6px;font-weight:700;color:var(--acc);font-size:14px}
+.pacts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.pclose{position:absolute;top:8px;right:8px;width:32px;height:32px;border:0;background:none;color:var(--mute);font-size:20px;border-radius:8px}
+#achModal{position:fixed;inset:0;z-index:15;background:rgba(10,12,24,.45);display:none;align-items:flex-start;justify-content:center;padding:60px 12px;overflow:auto}#achModal.on{display:flex}
+.achp{background:var(--bg);border-radius:18px;width:min(720px,100%);padding:22px;position:relative}.achp h2{font-size:28px}
+.achl{display:flex;align-items:center;gap:14px;margin:12px 0 18px;font-size:15px;color:var(--mute)}.achl .lbar{width:200px;height:10px}
+.achg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:10px}
+.acht{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;gap:10px;align-items:flex-start}.acht .pico{width:38px;height:38px;border-radius:10px}.acht .pico svg{width:22px;height:22px}
+.acht.off{opacity:.45}.acht.off .pico{background:var(--soft);color:var(--mute)}.acht b{font-size:14.5px;display:block}.acht span{font-size:13px;color:var(--mute)}
+</style>
+<div id="pop" aria-live="polite"></div>
+<div id="achModal" role="dialog" aria-modal="true" aria-label="Достижения"><div class="achp" id="achBody"></div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS='stupeni.v1';
+const S={plans:[],cur:null,open:{},busy:null,view:'plan',aside:'days',sample:null,ai:'wait',db:null,uid:null,confirm:null,err:'',composing:false,profView:false,dict:null,listening:false,profile:emptyProfile()};
+const DIFF={easy:['Легко','g'],mid:['Средне','y'],hard:['Сложно','r']};
+function emptyProfile(){return{about:'',summary:'',strengths:[],weaknesses:[],hard:[],easy:[],unfinished:[],style:[],motivators:[],blockers:[],iv:{i:0,ans:[]},upd:0}}
+const PF=[['strengths','Сильные стороны','g'],['weaknesses','Слабые стороны','r'],['hard','Тяжело даются задачи','r'],['easy','Легко даются задачи','g'],['unfinished','Что часто не доделываю','y'],['style','Как мне лучше работается','y'],['motivators','Что меня мотивирует','g'],['blockers','Что сбивает с плана','r']];
+const IQ=[
+['Чем вы сейчас занимаетесь: учёба, работа, свои проекты? Сколько часов в неделю реально свободно под цели?','Например: «Учусь на втором курсе, по вечерам подрабатываю. Свободно 8–10 часов в неделю, в основном в выходные».'],
+['Какая цель для вас сейчас самая важная и почему именно она?','Опишите, что изменится, когда вы её достигнете. Чем конкретнее, тем точнее план.'],
+['В чём вы сильны? Что у вас получается лучше, чем у большинства знакомых?','Приведите 2–3 примера: «быстро разбираюсь в новых программах — Figma освоил за вечер».'],
+['Какие задачи вы делаете легко и даже с удовольствием?','Например: «люблю всё, где можно что-то придумать и собрать своими руками».'],
+['Какие задачи вы откладываете дольше всего? Вспомните 2–3 случая за последний месяц.','Например: «неделю не мог написать преподавателю», «третий раз переношу звонок клиенту».'],
+['Где вам не хватает знаний или навыков для вашей цели?','Например: маркетинг, продажи, финансы, публичные выступления, программирование.'],
+['Вспомните дело, которое вы начали и бросили. На каком этапе и почему это произошло?','Важен момент, а не оценка себя: «бросил, когда закончилась новизна и началась рутина».'],
+['Что чаще всего сбивает вас с плана?','Соцсети, усталость, страх ошибки, желание сделать идеально, чужие просьбы — что из этого про вас?'],
+['Когда и где вам лучше всего работается?','Время дня, место, тишина или музыка, одному или с людьми.'],
+['Что мотивирует вас сильнее всего?','Видимый прогресс, дедлайн, деньги, признание, соревнование, чувство долга?'],
+['Как вы обычно реагируете на сложную незнакомую задачу?','Сразу пробуете, долго изучаете, ждёте вдохновения, просите помощи, откладываете?'],
+['Что ещё стоит знать о вас, чтобы план был реалистичным?','Например: «по четвергам смены до ночи», «в мае сессия», «плохо переношу жёсткие дедлайны».']];
+function clarity(a){const w=(String(a).trim().match(/\S+/g)||[]).length;let v=Math.min(70,w*2.5);if(/\d/.test(a))v+=15;if(/например|когда|недавно|последн|случа|вчера|недел|месяц/i.test(a))v+=15;return Math.min(100,Math.round(v))}
+const clarityLabel=v=>v<35?['Слишком общо — добавьте пример или ситуацию','var(--r)']:v<70?['Неплохо — пример сделает ответ ещё точнее','var(--y)']:['Отлично, очень конкретно','var(--g)'];
+function profSource(){
+  const f=S.profile,iv=f.iv||{ans:[]},parts=[];
+  const qa=IQ.map((q,i)=>{const x=iv.ans[i];if(!x||!String(x.a||'').trim())return '';return `Вопрос ${i+1}: ${q[0]}\nОтвет: ${x.a.trim()}`+(x.fu&&String(x.fa||'').trim()?`\nУточнение: ${x.fu}\nОтвет: ${x.fa.trim()}`:'')}).filter(Boolean);
+  if(qa.length)parts.push('Интервью:\n'+qa.join('\n\n'));
+  if(f.about.trim())parts.push('Рассказ своими словами:\n«'+f.about.trim()+'»');
+  return parts.join('\n\n');
+}
+/* ---------- игра: опыт, уровни, достижения ---------- */
+function emptyGame(){return{xp:0,ach:{},seen:{},upd:0}}
+const gameOf=p=>p&&p.demo?(p.game||(p.game=emptyGame())):S.game;
+const XP={easy:10,mid:20,hard:40};
+const lvlOf=xp=>Math.floor(Math.sqrt(Math.max(0,xp)/25))+1, lvlXp=l=>25*(l-1)*(l-1);
+const GL=[0,3,7,12,20], glevel=n=>GL.filter(x=>n>=x).length;
+const TROPHY='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0V4z" fill="currentColor"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
+const STAR='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1L3.2 9.4l6.1-.8z" fill="currentColor"/></svg>';
+const ACH=[
+ ['first','Первый шаг','Выполнена первая задача',e=>e.n>=1],
+ ['streak3','Три дня подряд','Хотя бы одна задача в день три дня подряд',e=>e.streak>=3],
+ ['streak7','Неделя без пропусков','7 дней подряд с выполненными задачами',e=>e.streak>=7],
+ ['streak14','Две недели в строю','14 дней подряд с выполненными задачами',e=>e.streak>=14],
+ ['streak30','Месяц дисциплины','30 дней подряд с выполненными задачами',e=>e.streak>=30],
+ ['hard1','Смелый старт','Сделана первая сложная задача',e=>e.hard>=1],
+ ['hard5','Сложное — не страшно','Сделано 5 сложных задач',e=>e.hard>=5],
+ ['hard15','Укротитель сложного','Сделано 15 сложных задач',e=>e.hard>=15],
+ ['ontime10','Точно по плану','10 задач сделаны в тот день, на который были запланированы',e=>e.on>=10],
+ ['ontime30','Человек-график','30 задач сделаны в запланированный день',e=>e.on>=30],
+ ['uses5','Опора на сильное','5 задач, где вы опирались на свои сильные стороны',e=>e.uses>=5]];
+function growth(){const m={};for(const p of S.plans.filter(x=>!x.demo))for(const e of (p.log&&p.log.done)||[])if(e.tr){const k=e.tr.toLowerCase();m[k]=(m[k]||0)+1}return m}
+const profFilled=()=>{const f=S.profile;return !!(f.summary||PF.some(([k])=>f[k].length)||f.about.trim().length>20)};
+function profBlock(){
+  const f=S.profile,L=(n,a)=>a&&a.length?`- ${n}: ${a.join('; ')}\n`:'';
+  let b=(f.summary?`- Кратко: ${f.summary}\n`:'')+L('Сильные стороны',f.strengths)+L('Слабые стороны',f.weaknesses)+L('Тяжело даются задачи',f.hard)+L('Легко даются задачи',f.easy)+L('Часто не доделывает',f.unfinished)+L('Как ему лучше работается',f.style);
+  b+=L('Что мотивирует',f.motivators)+L('Что сбивает с плана',f.blockers);
+  const gr=Object.entries(growth()).filter(([,n])=>n>=3);
+  if(gr.length)b+=`- Прогресс по слабым сторонам (учитывай при выборе размера задач, в названиях задач не упоминай): ${gr.map(([k,n])=>`«${k}» — уровень ${glevel(n)} из 5`).join('; ')}\n`;
+  if(!b&&f.about.trim())b=`- О себе своими словами: ${f.about.trim().slice(0,1500)}\n`;
+  return b?'Профиль человека (опирайся на него и не выдумывай того, чего здесь нет):\n'+b.trimEnd():'Профиль человека: не заполнен.';
+}
+const WD=[['Пн',1],['Вт',2],['Ср',3],['Чт',4],['Пт',5],['Сб',6],['Вс',0]];
+
+/* ---------- даты и форматирование ---------- */
+const day0=d=>{const x=new Date(d);x.setHours(0,0,0,0);return x};
+const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const key=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const fromKey=k=>{const [y,m,dd]=String(k).split('-').map(Number);return new Date(y,m-1,dd)};
+const fmtD=new Intl.DateTimeFormat('ru',{weekday:'short',day:'numeric',month:'short'});
+const fmtL=new Intl.DateTimeFormat('ru',{day:'numeric',month:'long'});
+const dayLabel=d=>{const n=Math.round((day0(d)-day0(new Date()))/864e5);return n===0?'Сегодня':n===1?'Завтра':fmtD.format(d)};
+const mins=m=>m<60?`${m} мин`:(m%60?`${Math.floor(m/60)} ч ${m%60} мин`:`${m/60} ч`);
+const hrs=h=>String(h).replace('.',',');
+const clamp=(v,a,b,d)=>{v=Math.round(Number(v));return Number.isFinite(v)?Math.min(b,Math.max(a,v)):d};
+const str=(v,n=300)=>String(v??'').trim().slice(0,n);
+
+/* ---------- модель данных ---------- */
+const plan=()=>S.plans.find(p=>p.id===S.cur);
+const nid=(p,pre)=>pre+(++p.seq);
+const diffOf=t=>t.my||t.difficulty||'mid';
+const isDone=t=>t.repeat?(t.doneCount||0)>=t.repeat:(t.sub&&t.sub.length?t.sub.every(u=>u.isDone):!!t.isDone);
+function findT(p,id){for(const s of p.stages||[])for(const t of s.tasks){if(t.id===id)return{t,s};for(const u of t.sub||[])if(u.id===id)return{t:u,s,parent:t}}return null}
+function leaves(p){const out=[];(p.stages||[]).forEach((s,si)=>{const ts=[...s.tasks].sort((a,b)=>(a.priority||2)-(b.priority||2));for(const t of ts){if(t.sub&&t.sub.length)for(const u of t.sub)out.push({t:u,s,si,parent:t});else out.push({t,s,si})}});return out}
+function normTask(p,r,base={}){
+  r=r||{};
+  const t={id:nid(p,'t'),title:str(r.title,160)||'Без названия',minutes:clamp(r.minutes,5,240,base.minutes||30),impact:clamp(r.impact,1,10,base.impact||5),impactWhy:str(r.impactWhy),difficulty:DIFF[r.difficulty]?r.difficulty:'mid',priority:clamp(r.priority,1,3,base.priority||2),why:str(r.why),done:str(r.done),personal:str(r.personal),trains:str(r.trains,80),uses:str(r.uses,80),repeat:clamp(r.repeat,0,60,0),gap:clamp(r.gap,1,14,7),doneCount:0,isDone:false};
+  if(t.repeat===1)t.repeat=0;
+  return t;
+}
+
+/* ---------- планировщик по дням (детерминированный алгоритм) ---------- */
+const rank=x=>({hard:0,mid:1,easy:2})[diffOf(x.t)];
+function schedule(p){
+  const cap=Math.round((p.ctx.hours||1)*60),off=new Set(p.off||[]),today=day0(new Date()),tk=key(today);
+  const all=leaves(p);
+  const q=all.filter(x=>x.t.repeat?(x.t.doneCount||0)<x.t.repeat:!x.t.isDone).map(x=>({...x,k:x.t.repeat?(x.t.doneCount||0):0}));
+  const doneToday=all.filter(x=>!x.t.repeat&&x.t.isDone&&x.t.doneAt===tk);
+  const rec=[],days=[];let d=today,guard=0,left=0;
+  for(const x of q)left+=x.t.repeat?(x.t.repeat-x.k)*x.t.minutes:x.t.minutes;
+  while((q.length||rec.length)&&guard<400){
+    guard++;
+    if(off.has(d.getDay())&&off.size<7){d=addD(d,1);continue}
+    const items=[];let used=0,hard=0;
+    const hardOk=x=>!(diffOf(x.t)==='hard'&&hard>=1);
+    const fits=x=>(used+x.t.minutes<=cap||items.length===0)&&hardOk(x);
+    /* обычная задача может встать в день, где пока только привычки, даже с небольшим перебором — иначе привычки блокируют её */
+    const fitsQ=x=>(used+x.t.minutes<=cap||!items.some(y=>!y.rec))&&hardOk(x);
+    const put=x=>{items.push(x);used+=x.t.minutes;if(diffOf(x.t)==='hard')hard++};
+    for(let i=0;i<rec.length;){const r=rec[i];if(r.nb<=d&&fits(r)){put(r);rec.splice(i,1);if(r.k+1<r.t.repeat)rec.push({...r,k:r.k+1,nb:addD(d,r.t.gap)})}else i++}
+    let i=0;
+    while(i<q.length&&i<4&&used<cap){
+      const x=q[i];
+      if(i>0&&x.si!==q[0].si)break;
+      if(fitsQ(x)){put(x);q.splice(i,1);if(x.t.repeat&&x.k+1<x.t.repeat)rec.push({...x,k:x.k+1,nb:addD(d,x.t.gap),rec:true})}else i++;
+    }
+    if(items.length||key(d)===tk){items.sort((a,b)=>rank(a)-rank(b));const tr=x=>x.t.trains||(x.parent&&x.parent.trains);if(items.length>1&&tr(items[0])){const j=items.findIndex(x=>!tr(x));if(j>0){const [w]=items.splice(0,1);items.splice(j,0,w)}}days.push({d,items,used,cap})}
+    d=addD(d,1);
+  }
+  const last=days.filter(x=>x.items.length).pop();
+  return{days,doneToday,cap,left,end:last?last.d:today};
+}
+
+/* ---------- промпты (тексты приведены в отчёте) ---------- */
+const P={
+strategies:(goal,c)=>`Ты — опытный стратег и коуч по достижению целей. Ты применяешь проверенные методики планирования: SMART-цели, обратное планирование от результата, OKR, принцип Парето 80/20, иерархическую декомпозицию работ (WBS), итеративный подход «минимальная версия → улучшение», метод «следующего конкретного действия» (GTD).
+
+Задача: человек дал большую цель. Предложи 3–4 ПРИНЦИПИАЛЬНО РАЗНЫЕ стратегии её достижения — разные подходы, а не одну стратегию разными словами. Например: быстрый старт с минимальной версией / основательная подготовка / опора на других людей / упор на один главный канал.
+
+Данные человека:
+- Цель: ${goal}
+- Срок: ${c.weeks} нед.
+- Время в день: ${hrs(c.hours)} ч.
+- Уровень сейчас: ${c.level}
+- Что ему обычно даётся тяжело: ${c.hard||'не указано'}
+
+${profBlock()}
+
+Правила:
+1. Пиши простым разговорным языком, как другу. Без терминов и англицизмов; если термин нужен — объясни его в скобках.
+2. Каждая стратегия должна укладываться в срок и время в день. Если цель нереальна в этот срок, честно напиши об этом в поле "warning" и скажи, что реально успеть. Иначе "warning" — пустая строка.
+3. "score" — твоя оценка от 1 до 10, насколько стратегия сейчас эффективна именно для этой цели. Не ставь всем одинаково высокие оценки. Если популярный способ сейчас работает хуже, чем раньше, — снизь оценку и скажи это в "risk".
+4. "stages" — 3–5 коротких этапов по 2–4 слова: это схема стратегии.
+5. Учитывай, что человеку тяжело: если стратегия на этом построена, отрази это в "risk".
+6. Не обещай гарантированный результат.
+7. Опирайся на профиль: стратегии, которые используют сильные стороны человека, оценивай выше; если стратегия требует того, что у него в слабых сторонах, скажи это в "risk". В "personal" одной фразой объясни, почему стратегия подходит или не подходит именно ему; если профиль не заполнен — пустая строка.
+
+Ответь ТОЛЬКО JSON, без текста до и после, строго по схеме:
+{"warning":"строка","strategies":[{"name":"до 4 слов","idea":"суть в 1–2 предложениях","stages":["..."],"weeks":число,"load":1|2|3,"score":1-10,"fit":"кому подходит, 1 предложение","risk":"главный риск, 1 предложение","why":"почему это работает, 1–2 предложения простыми словами","personal":"чем подходит или не подходит именно этому человеку"}]}
+
+Пример одной стратегии — только для стиля, не копируй содержание:
+{"name":"Сначала маленькая версия","idea":"За первую неделю делаешь самую простую версию и сразу показываешь людям. Дальше улучшаешь по их отзывам.","stages":["Мини-версия","Первые отзывы","Доработка","Рост"],"weeks":8,"load":2,"score":8,"fit":"Тем, кто боится долго готовиться и бросить.","risk":"Первая версия будет выглядеть сыро — это нормально.","why":"Ранние отзывы показывают, что действительно нужно, и ты не тратишь время на лишнее."}`,
+
+plan:(p,s)=>`Ты — планировщик проектов. Разложи выбранную стратегию на этапы и конкретные задачи.
+
+Цель: ${p.goal}
+Срок: ${p.ctx.weeks} нед., время в день: ${hrs(p.ctx.hours)} ч., уровень: ${p.ctx.level}
+Что человеку тяжело: ${p.ctx.hard||'не указано'}
+${profBlock()}
+Выбранная стратегия: ${s.name} — ${s.idea}
+Этапы стратегии: ${s.stages.join(' → ')}
+
+Правила декомпозиции:
+1. 3–5 этапов, в каждом 3–6 задач. Этапы и задачи внутри этапа идут в порядке выполнения.
+2. Каждая задача — одно конкретное действие и начинается с глагола («Написать…», «Позвонить…», «Выбрать…»). Нельзя: «Поработать над…», «Изучить тему…» без видимого результата.
+3. "minutes" — честная оценка времени на один раз, от 15 до 180. Если больше 180 — это не задача, а этап: раздели.
+4. Регулярные действия (например, «публиковать пост 3 раза в неделю», «тренироваться») оформи ОДНОЙ задачей с "repeat" — сколько раз всего — и "gap" — через сколько дней повторять. Для разовых задач "repeat": 0.
+5. "impact" — насколько задача приближает к цели, от 1 до 10:
+   9–10 — напрямую двигает главный результат;
+   6–8 — важная опора для результата;
+   3–5 — подготовка, без которой можно частично обойтись;
+   1–2 — почти не влияет (такие задачи лучше не включать).
+   В "impactWhy" одним предложением объясни оценку простыми словами. Если способ, который часто советуют, сейчас работает плохо, — снизь оценку и скажи почему.
+6. "difficulty": "easy" | "mid" | "hard" — сложность для человека с уровнем «${p.ctx.level}». Если задача касается того, что ему тяжело, ставь "hard".
+7. "priority": 1 — сделать в первую очередь, 2 — обычная, 3 — можно позже.
+8. "why" — зачем эта задача, 1 предложение. "done" — как понять, что задача выполнена: проверяемый результат.
+9. Суммарное время всех задач (с повторами) должно примерно укладываться в ${p.ctx.weeks} нед. × ${hrs(p.ctx.hours)} ч. в день.
+10. Учитывай профиль: задачи из слабых сторон и из того, что даётся тяжело, помечай "hard" и делай мельче; опирайся на сильные стороны; если человек часто бросает дела на каком-то этапе, поставь в этом месте короткую задачу-проверку. В "personal" одной фразой напиши, как задача связана с профилем, или пустую строку.
+11. Незаметный рост: если слабые стороны или трудные типы задач из профиля связаны с этой целью, добавь в каждый этап 1–2 небольшие задачи, которые понемногу их тренируют, и укажи в "trains" эту слабую сторону дословно, как в профиле. Начинай с самых маленьких задач и увеличивай их к концу плана; если в профиле указан уровень прогресса 2 и выше, делай такие задачи крупнее. Где можно, выполняй такую задачу через сильную сторону и укажи её в "uses" дословно из профиля. Не называй такие задачи тренировкой и не упоминай слабые стороны в названии. Для остальных задач "trains" и "uses" — пустые строки.
+
+Ответь ТОЛЬКО JSON, без текста до и после:
+{"summary":"почему план устроен именно так, 2–3 предложения простыми словами","stages":[{"title":"...","goal":"результат этапа, 1 предложение","tasks":[{"title":"...","minutes":60,"repeat":0,"gap":7,"impact":8,"impactWhy":"...","difficulty":"mid","priority":1,"why":"...","done":"...","personal":"","trains":"","uses":""}]}]}`,
+
+split:(p,t)=>`Ты помогаешь человеку начать дело, которое кажется слишком большим.
+Цель человека: ${p.goal}
+Задача из плана: «${t.title}» (оценка ${t.minutes} мин). Зачем: ${t.why||'—'}. Готово, когда: ${t.done||'—'}.
+Уровень человека: ${p.ctx.level}. Ему тяжело: ${p.ctx.hard||'не указано'}.
+${profBlock()}
+Если задача касается слабой стороны человека, делай шаги особенно маленькими.
+
+Если задачу можно сделать за один подход до 25 минут и сразу понятно, с чего начать, — она уже конкретная: верни "atomic": true и в "tip" одну практичную подсказку, как её сделать.
+Иначе разбей её на 2–6 последовательных шагов по 5–40 минут. Первый шаг — самый лёгкий, не дольше 5 минут, чтобы было проще начать. Каждый шаг начинается с глагола и даёт видимый результат. Сумма минут шагов примерно равна оценке задачи.
+
+Ответь ТОЛЬКО JSON, без текста до и после:
+{"atomic":false,"tip":"","steps":[{"title":"...","minutes":10,"difficulty":"easy","done":"..."}]}`,
+
+profile:src=>`Ты помогаешь человеку составить профиль, на который потом будет опираться ИИ-планировщик целей.
+Ниже — его ответы на интервью и/или рассказ о себе своими словами. Текст мог быть надиктован голосом, поэтому возможны ошибки распознавания.
+
+${src}
+
+Разбери материал и заполни профиль.
+Правила:
+1. Бери только то, что человек сказал сам. Ничего не додумывай, не ставь диагнозов и психологических ярлыков.
+2. Каждый пункт — до 8 слов, простыми словами, например: «слабо разбираюсь в маркетинге», «хорошо пишу код на Python».
+3. Не записывай здоровье, диагнозы, деньги, отношения. Если это важно для работы, перескажи как особенность работы без подробностей, например: «тяжело долго держать фокус».
+4. Если о чём-то человек не сказал — оставь пустой список.
+5. "summary" — 1–2 предложения: кто человек, чем занимается и какая цель для него главная.
+6. "motivators" — что его мотивирует; "blockers" — что сбивает с плана.
+
+Ответь ТОЛЬКО JSON, без текста до и после:
+{"summary":"...","strengths":["..."],"weaknesses":["..."],"hard":["типы задач, которые даются тяжело"],"easy":["типы задач, которые даются легко"],"unfinished":["что часто не доделывает или бросает"],"style":["когда и как лучше работается"],"motivators":["что мотивирует"],"blockers":["что сбивает с плана"]}`,
+
+interview:(q,a)=>`Ты проводишь интервью, чтобы ИИ-планировщик лучше понял человека. Сейчас ты проверяешь один ответ.
+
+Вопрос: «${q}»
+Ответ человека: «${a}»
+
+Ответ чёткий, если в нём есть конкретика: примеры, ситуации, цифры или названия. Общие слова («нормально», «по-разному», «всё сложно») — нечёткий ответ.
+Если ответ чёткий — верни "clear": true и пустой "followup".
+Если нет — задай ОДИН короткий уточняющий вопрос (до 20 слов), который поможет получить пример или конкретику. Не оценивай человека и не давай советов.
+
+Ответь ТОЛЬКО JSON, без текста до и после: {"clear":true,"followup":""}`,
+
+assist:(p,msg)=>`Ты — личный помощник по плану, «правая рука» человека. Он пишет тебе в чат, ты отвечаешь коротко и по-дружески и, если нужно, меняешь план.
+
+Текущий план (JSON; id не меняй и не придумывай):
+${JSON.stringify(compact(p))}
+Настройки расписания: ${hrs(p.ctx.hours)} ч. в день, выходные дни недели: ${JSON.stringify(p.off||[])} (1 = понедельник … 6 = суббота, 0 = воскресенье).
+${profBlock()}
+
+Последние сообщения чата:
+${p.chat.slice(-7,-1).map(m=>(m.r==='u'?'Человек: ':'Ты: ')+m.x).join('\n')||'—'}
+
+Новое сообщение человека: «${msg}»
+
+Ты можешь изменить план только этими операциями:
+- {"op":"set_difficulty","id":"t3","value":"easy|mid|hard"} — человек сказал, что ему это легко или тяжело
+- {"op":"set_priority","id":"t3","value":1|2|3}
+- {"op":"edit_task","id":"t3","title":"...","minutes":30,"repeat":0,"gap":7}
+- {"op":"add_task","stage":"s2","title":"...","minutes":30,"impact":6,"difficulty":"easy","priority":2,"why":"...","done":"..."}
+- {"op":"remove_task","id":"t3"}
+- {"op":"set_hours","value":1.5}
+- {"op":"set_days_off","value":[6,0]}
+
+Правила:
+1. Используй только id, которые есть в плане.
+2. Меняй только то, о чём человек просит. На вопрос отвечай словами и не меняй план.
+3. Если просьба непонятна — задай один уточняющий вопрос и верни пустой список операций.
+4. Расписание по дням пересчитывается автоматически — сам его не составляй.
+5. Объясняй простыми словами, без терминов.
+
+Ответь ТОЛЬКО JSON, без текста до и после: {"reply":"ответ человеку, до 3 предложений","ops":[...]}`
+};
+function compact(p){return{goal:p.goal,stages:(p.stages||[]).map(s=>({id:s.id,title:s.title,tasks:s.tasks.map(t=>({id:t.id,title:t.title,min:t.minutes,repeat:t.repeat||undefined,impact:t.impact,diff:diffOf(t),prio:t.priority,done:t.repeat?`${t.doneCount}/${t.repeat}`:isDone(t),sub:t.sub&&t.sub.length?t.sub.map(u=>({id:u.id,title:u.title,min:u.minutes,diff:diffOf(u),done:!!u.isDone})):undefined}))}))}}
+
+/* ---------- обращение к ИИ ---------- */
+function parseJSON(t){t=String(t).replace(/```(?:json)?/gi,'');const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw new Error('nojson');return JSON.parse(t.slice(a,b+1))}
+async function ask(prompt,tier,onLen){
+  const run=async pr=>(await S.sample(pr,{modelTier:tier,onText:onLen?({text})=>onLen(text.length):undefined})).text;
+  let text=await run(prompt);
+  try{return parseJSON(text)}catch(e){
+    text=await run(prompt+'\n\nВАЖНО: твой прошлый ответ не удалось разобрать как JSON. Ответь только корректным JSON по схеме, без текста вокруг и без ```.');
+    return parseJSON(text);
+  }
+}
+function errText(e){
+  if(e&&e.code==='not_granted'){S.ai='off';S.sample=null;renderPill();return 'Доступ к ИИ не разрешён, поэтому работает только пример. Разрешите доступ, когда приложение спросит.'}
+  if(e&&e.code==='rate_limited')return 'Слишком много запросов подряд. Подождите минуту и попробуйте снова.';
+  return 'Не получилось получить понятный ответ от ИИ. Попробуйте ещё раз.';
+}
+
+/* ---------- сохранение ---------- */
+const pend=new Map();let saving=false;
+function saveProfile(){S.profile.upd=Date.now();try{localStorage.setItem(LS+'.profile',JSON.stringify(S.profile))}catch(e){}if(S.db)S.db.doc(`data/users/${S.uid}/_profile`).set({kind:'profile',...JSON.parse(JSON.stringify(S.profile))}).catch(e=>console.warn('profile',e))}
+function saveGame(p){if(p&&p.demo){lsSave();return}S.game.upd=Date.now();try{localStorage.setItem(LS+'.game',JSON.stringify(S.game))}catch(e){}if(S.db)S.db.doc(`data/users/${S.uid}/_game`).set({kind:'game',...JSON.parse(JSON.stringify(S.game))}).catch(e=>console.warn('game',e))}
+function persist(p){p.upd=Date.now();lsSave();if(!p.demo&&S.db){pend.set(p.id,p);flush()}}
+function lsSave(){try{localStorage.setItem(LS,JSON.stringify({plans:S.plans,cur:S.cur}))}catch(e){}}
+function save(p){if(p)p.upd=Date.now();lsSave();if(p&&!p.demo&&S.db){pend.set(p.id,p);flush()}render()}
+async function flush(){if(saving)return;saving=true;try{while(pend.size){const[id,p]=pend.entries().next().value;pend.delete(id);try{await S.db.doc(`data/users/${S.uid}/${id}`).set(JSON.parse(JSON.stringify(p)))}catch(e){console.warn('save',e)}}}finally{saving=false}}
+async function initCloud(){
+  const c=window.claude;
+  if(!c||typeof c.use!=='function'){S.ai='off';renderPill();return}
+  c.use('sample').then(s=>{S.sample=s||null;S.ai=s?'on':'off';renderPill()}).catch(()=>{S.ai='off';renderPill()});
+  c.use('dictation').then(d=>{if(!d)return;S.dict=d;
+    d.onPartial(({text})=>{$('#micLive').textContent=text});
+    d.onFinal(({text})=>{const ta=$('#'+(S.micTarget||'pAbout'));if(!ta)return;ta.value=(ta.value.trimEnd()+' '+text).trim();ta.dispatchEvent(new Event('input',{bubbles:true}));$('#micLive').textContent=''});
+    d.onState(({state})=>{S.listening=state==='listening';updMic()});
+    document.querySelectorAll('.mic').forEach(b=>b.hidden=false)}).catch(()=>{});
+  try{
+    const[db,user]=await Promise.all([c.use('db'),c.use('user')]);
+    if(!db||!user)return;
+    const uid=await user.id();if(!uid)return;
+    S.db=db;S.uid=uid;
+    let timer;
+    const snap=await Promise.race([db.collection('data/users/'+uid).get(),new Promise((_,rej)=>{timer=setTimeout(()=>rej(new Error('timeout')),10000)})]);
+    clearTimeout(timer);
+    const all=snap.docs.map(d=>d.data());
+    const cp=all.find(x=>x&&x.kind==='profile');
+    if(cp&&(cp.upd||0)>(S.profile.upd||0)){const {kind,...rest}=cp;S.profile={...emptyProfile(),...JSON.parse(JSON.stringify(rest))}}
+    else if(!cp&&S.profile.upd)saveProfile();
+    const cg=all.find(x=>x&&x.kind==='game');
+    if(cg&&(cg.upd||0)>(S.game.upd||0)){const {kind,...rest}=cg;S.game={...emptyGame(),...JSON.parse(JSON.stringify(rest))}}
+    else if(!cg&&S.game.upd)saveGame();
+    const cloud=all.filter(x=>x&&x.id&&x.goal);
+    for(const cp of cloud){const copy=JSON.parse(JSON.stringify(cp));const i=S.plans.findIndex(p=>p.id===copy.id);if(i<0)S.plans.push(copy);else if((copy.upd||0)>(S.plans[i].upd||0))S.plans[i]=copy}
+    for(const p of S.plans)if(!p.demo&&!cloud.some(x=>x.id===p.id))pend.set(p.id,p);
+    flush();
+    const cur=plan(),mine=S.plans.filter(p=>!p.demo).sort((a,b)=>(b.upd||0)-(a.upd||0));
+    if((!cur||cur.demo)&&mine.length&&!S.composing)S.cur=mine[0].id;
+    lsSave();render();
+  }catch(e){console.warn('db',e)}
+}
+
+/* ---------- пример (демо-данные) ---------- */
+function makeDemo(){
+  const today=day0(new Date());
+  const p={id:'demo',demo:true,goal:'Запустить Telegram-канал про нейросети и набрать первую 1000 подписчиков',ctx:{weeks:12,hours:1.5,level:'Новичок',hard:'регулярно писать тексты и первым писать незнакомым людям'},created:key(addD(today,-3)),seq:0,off:[0],chat:[],
+    warning:'С нуля за 12 недель это реально, только если приводить людей из других каналов. Одни посты без продвижения за такой срок обычно не дают такого роста, поэтому шаг «привести людей извне» есть в каждой стратегии.'};
+  const S0=[
+    ['Взаимный пиар с авторами','Сначала делаешь 15 сильных постов про запас, потом каждую неделю договариваешься о взаимных упоминаниях с каналами своего размера.',['Упаковка канала','Запас постов','Взаимный пиар','Разбор результатов'],12,2,8,'Тем, кто готов писать по несколько постов в неделю и общаться с другими авторами.','Нужно первым писать незнакомым людям — для вас это тяжело, поэтому в плане это разбито на маленькие шаги.','Подписчики приходят из каналов с похожей аудиторией, а запас постов показывает им, что канал живой.'],
+    ['Один вирусный формат','Делаешь короткие видео-разборы нейросетей «до и после» для Reels и Shorts и приводишь оттуда людей в канал.',['Выбор формата','10 пробных роликов','Удвоить удачное','Перевод в канал'],10,3,7,'Тем, кто не боится камеры и готов снимать каждый день.','Видео требуют много времени, а камера может стать главным стоп-фактором.','Короткие видео показывают незнакомым людям, а не только подписчикам, поэтому охват растёт быстрее.'],
+    ['Полезные ответы в сообществах','Каждый день отвечаешь на вопросы про нейросети в чатах и комментариях крупных каналов, люди переходят к тебе в профиль.',['20 площадок','Ответы каждый день','Полезный файл','Переход в канал'],12,1,6,'Тем, кому проще помогать в переписке, чем вести блог.','Рост медленный, а в некоторых чатах ссылки на свой канал запрещены.','Люди подписываются на того, кто уже помог им лично.'],
+    ['Платная реклама с первого месяца','Сразу тестируешь рекламу в тематических каналах и Telegram Ads, оставляешь то, что приводит подписчиков дешевле.',['Бюджет и цель','Тест 3 размещений','Масштаб лучшего','Удержание'],6,1,6,'Тем, у кого есть бюджет и мало времени на тексты.','Без бюджета не подходит, а цена подписчика сильно различается между каналами.','Платные размещения дают предсказуемый поток людей, если посты уже хорошие.']
+  ].map(a=>({id:nid(p,'a'),name:a[0],idea:a[1],stages:a[2],weeks:a[3],load:a[4],score:a[5],fit:a[6],risk:a[7],why:a[8]}));
+  p.strategies=S0;p.chosen=S0[0].id;
+  p.summary='Сначала канал должен выглядеть понятно и иметь запас постов: тогда люди, пришедшие по взаимному пиару, остаются. Главный рост дают упоминания в похожих каналах, поэтому им отдан весь третий этап. Последний этап — смотреть, что сработало, и делать больше этого.';
+  const T=(title,minutes,impact,difficulty,priority,why,done,impactWhy,extra={})=>Object.assign(normTask(p,{title,minutes,impact,difficulty,priority,why,done,impactWhy,repeat:extra.repeat,gap:extra.gap}),extra.set||{});
+  const dAgo=n=>key(addD(today,-n));
+  p.stages=[
+    {title:'Упаковка канала',goal:'Человек за 5 секунд понимает, о чём канал и зачем подписываться.',tasks:[
+      T('Сформулировать в одном предложении, для кого канал и какую пользу он даёт',30,8,'easy',1,'От этой фразы зависят название, описание и темы постов.','Есть фраза вида «Канал для …, здесь вы узнаете …».','Без ясного позиционирования люди не понимают, зачем подписываться.',{set:{isDone:true,doneAt:dAgo(2)}}),
+      T('Придумать название и сделать аватар в нейросети',45,5,'easy',2,'Аватар и название — первое, что видят в списке каналов.','Канал создан, название и аватар стоят.','Важно, но само по себе не приводит людей.',{set:{isDone:true,doneAt:dAgo(2)}}),
+      T('Написать описание и закреплённый пост «Кто я и что здесь будет»',60,7,'mid',1,'Новый человек читает закреп первым и решает, остаться ли.','Описание до 3 строк и закреп опубликованы.','Сильно влияет на то, останется ли пришедший человек.',{set:{isDone:true,doneAt:key(today)}}),
+      T('Посмотреть 10 каналов про нейросети и выписать 5 форматов, которые собирают больше всего реакций',90,7,'mid',1,'Проще повторить то, что уже работает у других, чем угадывать.','Есть список из 5 форматов с примерами.','Экономит недели проб и ошибок.')
+    ]},
+    {title:'Запас постов',goal:'Готово 15 постов на три недели вперёд.',tasks:[
+      T('Составить контент-план из 15 тем на три недели',60,7,'easy',1,'С готовым списком тем писать намного легче.','Есть таблица из 15 тем с форматом каждой.','Убирает главный стоп-фактор — «не знаю, о чём писать».'),
+      T('Написать 5 постов-разборов нейросетей',180,8,'hard',1,'Разборы — самый полезный формат, ими чаще всего делятся.','5 постов готовы и вычитаны.','Полезные разборы пересылают, а пересылки приводят новых людей.'),
+      T('Сделать 5 постов с примерами «было — стало»',150,8,'mid',1,'Наглядный результат убеждает лучше любого текста.','5 постов с картинками до и после.','Визуальные примеры хорошо собирают реакции и пересылки.'),
+      T('Написать 5 коротких постов «один полезный совет»',120,6,'mid',2,'Короткие посты держат регулярность и легко читаются.','5 постов до 500 знаков готовы.','Поддерживают активность, но новых людей приводят слабо.'),
+      T('Настроить отложенную публикацию на три недели',30,5,'easy',2,'Канал живёт, даже когда у вас нет времени.','Все 15 постов стоят в отложенных.','Не приводит людей, но защищает от пауз.')
+    ]},
+    {title:'Взаимный пиар',goal:'Первые 3 взаимных упоминания проведены и понятно, сколько людей они дают.',tasks:[
+      T('Собрать таблицу из 30 каналов про нейросети размером 300–3000 подписчиков',90,7,'easy',1,'Каналы своего размера охотнее соглашаются на обмен.','В таблице 30 каналов с контактами авторов.','Без списка партнёров главный способ роста не запустить.'),
+      T('Написать шаблон короткого письма с предложением взаимного упоминания',30,6,'easy',1,'С готовым шаблоном писать незнакомым людям легче.','Шаблон до 5 предложений сохранён.','Повышает долю ответов и снимает страх первого сообщения.'),
+      T('Отправить предложения 10 авторам',45,9,'mid',1,'Это шаг, который напрямую приводит подписчиков.','10 сообщений отправлено.','Именно обмен упоминаниями даёт основной поток людей.',{set:{my:'hard',personal:'Писать незнакомым вам тяжело, поэтому перед этим стоит задача с готовым шаблоном письма.'}}),
+      T('Публиковать новый пост в канале',40,8,'mid',1,'Регулярность удерживает тех, кто пришёл по рекомендациям.','Пост вышел в канале.','Без новых постов пришедшие люди быстро отписываются.',{repeat:30,gap:2}),
+      T('Провести первые 3 взаимных упоминания и записать, сколько пришло людей',60,9,'mid',1,'Цифры покажут, с какими каналами стоит работать дальше.','Есть запись: канал — пришло человек.','Напрямую двигает число подписчиков и учит, что работает.'),
+      T('Рассказать о канале знакомым и в своих соцсетях',20,4,'easy',3,'Первые читатели дают реакции, с ними канал выглядит живее.','Пост о канале опубликован в соцсетях.','Даёт первых читателей, но знакомые редко становятся активной аудиторией.')
+    ]},
+    {title:'Разбор и масштаб',goal:'Понятно, какие форматы и партнёры работают, и их стало больше.',tasks:[
+      T('Смотреть статистику: какие посты дали больше подписок и пересылок',30,7,'easy',2,'Без разбора легко продолжать делать то, что не работает.','Записаны 2 лучших и 2 худших поста недели.','Помогает вкладывать время в то, что приносит результат.',{repeat:8,gap:7}),
+      T('Повторить 2 лучших формата на новых темах',120,8,'mid',1,'Удачный формат с новой темой обычно снова срабатывает.','Вышло 2 поста в лучших форматах.','Самый дешёвый способ получить больше реакций и пересылок.'),
+      T('Договориться о 5 взаимных упоминаниях с каналами крупнее',90,9,'hard',1,'Каналы крупнее дают больше людей за одно упоминание.','5 договорённостей с датами.','Даёт самый большой прирост подписчиков на этом этапе.'),
+      T('Провести в канале розыгрыш или челлендж для читателей',90,6,'mid',3,'Оживляет канал и даёт поводы пересылать посты.','Розыгрыш проведён, итоги опубликованы.','Поднимает активность, но приток новых людей обычно небольшой.')
+    ]}
+  ].map(s=>({id:nid(p,'s'),...s}));
+  const big=p.stages[1].tasks[1];
+  big.personal='Длинные тексты вам даются тяжело, поэтому задача разбита на шаги по 5–40 минут.';
+  S0[0].personal='Опирается на вашу сильную сторону — вы хорошо разбираетесь в нейросетях. Самое трудное для вас, письма авторам, разбито на маленькие шаги.';
+  big.sub=[['Открыть заметки и выписать 5 нейросетей, которыми пользуюсь сам',5,'easy','Есть список из 5 названий.'],['Для каждой записать одну задачу, которую она решает',15,'easy','У каждой нейросети есть строка «решает …».'],['Написать черновик первого разбора, не редактируя',40,'mid','Черновик первого поста готов.'],['Дописать остальные 4 черновика по тому же шаблону',90,'mid','5 черновиков готовы.'],['Вычитать все 5 и поставить в отложенные',30,'easy','5 постов стоят в отложенных.']].map(a=>{const u=normTask(p,{title:a[0],minutes:a[1],difficulty:a[2],done:a[3]});u.impact=big.impact;u.priority=big.priority;return u});
+  big.sub[0].isDone=true;big.sub[0].doneAt=key(today);
+  const byT=t=>p.stages.flatMap(s=>s.tasks).find(x=>x.title.startsWith(t));
+  Object.assign(byT('Отправить предложения 10 авторам'),{trains:'первым писать незнакомым людям'});
+  Object.assign(byT('Написать шаблон короткого письма'),{trains:'первым писать незнакомым людям',uses:'понятно объясняет сложное'});
+  Object.assign(byT('Написать 5 коротких постов'),{trains:'писать длинные тексты',uses:'хорошо разбирается в нейросетях'});
+  const t1=byT('Сформулировать'),t2=byT('Придумать название'),t3=byT('Написать описание'),t4=byT('Посмотреть 10 каналов');
+  p.log={planned:{[dAgo(2)]:[t1.id+'#0',t2.id+'#0',t4.id+'#0'],[dAgo(1)]:[t4.id+'#0']},done:[{id:t1.id,k:0,d:dAgo(2),diff:'easy',tr:'',us:'',on:true},{id:t2.id,k:0,d:dAgo(2),diff:'easy',tr:'',us:'',on:true},{id:t3.id,k:0,d:key(today),diff:'mid',tr:'',us:'',on:false},{id:big.sub[0].id,k:0,d:key(today),diff:'easy',tr:'',us:'',on:false}]};
+  p.game={xp:50,ach:{},seen:{},upd:0};
+  p.chat=[{r:'u',x:'Мне тяжело садиться за длинные тексты. Можно как-то полегче?'},{r:'a',x:'Конечно. Я разбил «Написать 5 постов-разборов» на пять коротких шагов, первый занимает 5 минут. А сложные задачи в расписании стоят не больше одной в день и в начале, пока свежая голова.',n:1}];
+  p.upd=Date.now()-1;
+  return p;
+}
+
+/* ---------- отрисовка ---------- */
+function renderPill(){const el=$('#aiPill');el.className='pill '+(S.ai==='on'?'on':S.ai==='off'?'off':'');el.textContent=S.ai==='on'?'ИИ подключён':S.ai==='off'?'Пример без ИИ':'ИИ подключается…'}
+function renderSel(){const el=$('#planSel');el.innerHTML=S.plans.map(p=>`<option value="${esc(p.id)}"${p.id===S.cur?' selected':''}>${esc((p.demo?'Пример: ':'')+p.goal.slice(0,48))}</option>`).join('')}
+function stratCard(p,s,i){
+  const on=p.chosen===s.id;
+  return `<article class="sc${on?' on':''}"><div class="sct"><span class="let">${'ABCD'[i]}</span><h3>${esc(s.name)}</h3></div>
+  <p>${esc(s.idea)}</p>
+  <ol class="flow" aria-label="Схема стратегии">${s.stages.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
+  <dl class="met"><div><dt>Оценка</dt><dd><b>${s.score}</b>/10<span class="bar"><i style="width:${s.score*10}%"></i></span></dd></div><div><dt>Срок</dt><dd>≈ ${s.weeks} нед.</dd></div><div><dt>Нагрузка</dt><dd>${['','Лёгкая','Средняя','Высокая'][s.load]}</dd></div></dl>
+  <p class="fit"><b>Подходит:</b> ${esc(s.fit)}</p><p class="risk"><b>Риск:</b> ${esc(s.risk)}</p>${s.personal?`<p class="fit"><b>Для вас:</b> ${esc(s.personal)}</p>`:''}
+  <details><summary>Почему это работает</summary><p>${esc(s.why)}</p></details>
+  <button class="btn${on?'':' pri'}" data-act="choose" data-id="${s.id}"${on||S.busy?' disabled':''}>${on?'Выбрана':'Выбрать эту'}</button></article>`;
+}
+function taskRow(t,child){
+  const d=diffOf(t),open=S.open[t.id],dn=isDone(t),hasSub=t.sub&&t.sub.length;
+  const tm=t.repeat?`${t.doneCount||0} из ${t.repeat} · по ${mins(t.minutes)}`:mins(hasSub?t.sub.reduce((a,u)=>a+u.minutes,0):t.minutes);
+  let h=`<li class="task${dn?' dn':''}"><div class="tr"><input type="checkbox" data-act="tick" data-id="${t.id}" aria-label="Выполнено"${dn?' checked':''}${hasSub?' disabled title="Отмечайте шаги внутри"':''}>
+  <button class="tt" data-act="toggle" data-id="${t.id}" aria-expanded="${open?'true':'false'}"><span class="dot ${DIFF[d][1]}" title="${DIFF[d][0]}"></span><span class="tn">${esc(t.title)}</span><span class="tm">${tm}</span>${child?'':`<span class="imp ${t.impact>=8?'ih':t.impact>=5?'':'il'}" title="Насколько приближает к цели">${t.impact}/10</span>`}</button></div>`;
+  if(open){
+    h+=`<div class="det">${t.why?`<p><b>Зачем:</b> ${esc(t.why)}</p>`:''}${t.done?`<p><b>Готово, когда:</b> ${esc(t.done)}</p>`:''}${!child&&t.impactWhy?`<p><b>Эффективность ${t.impact}/10:</b> ${esc(t.impactWhy)}</p>`:''}${t.personal?`<p class="tip"><b>С учётом профиля:</b> ${esc(t.personal)}</p>`:''}${t.repeat?`<p><b>Повторять:</b> ${t.repeat} раз, каждые ${t.gap} дн.</p>`:''}
+    <div class="myd"><span>Для меня это:</span>${['easy','mid','hard'].map(k=>`<button class="dd ${DIFF[k][1]}${d===k?' on':''}" data-act="diff" data-id="${t.id}" data-v="${k}">${DIFF[k][0]}</button>`).join('')}${t.my&&t.my!==t.difficulty?`<span class="ai-note">ИИ оценил: ${DIFF[t.difficulty][0].toLowerCase()}</span>`:''}</div>
+    ${t.tip?`<p class="tip">${esc(t.tip)}</p>`:''}
+    ${!child&&!hasSub&&!t.atomic&&!t.repeat?`<div><button class="btn sm" data-act="split" data-id="${t.id}"${S.busy?' disabled':''}>${S.busy==='split:'+t.id?'Разбиваю…':'Разбить на шаги'}</button></div>`:''}
+    ${t.atomic?`<p class="ai-note">Это уже конкретное действие — дробить дальше не нужно, просто сделайте.</p>`:''}</div>`;
+  }
+  if(hasSub)h+=`<ul class="sub">${t.sub.map(u=>taskRow(u,true)).join('')}</ul>`;
+  return h+'</li>';
+}
+function renderPlan(){
+  const el=$('#planView'),p=plan();
+  if(S.composing||S.profView||!p){el.innerHTML='';el.hidden=true;return}
+  el.hidden=false;
+  const dl=addD(fromKey(p.created),p.ctx.weeks*7);
+  let h='';
+  if(p.demo)h+=`<div class="demo"><span>Это пример плана, чтобы было видно, как всё устроено. Отмечать задачи можно и здесь.</span><button class="btn pri sm" data-act="compose">Ввести свою цель</button></div>`;
+  h+=`<section class="goal"><p class="kick">Цель</p><h1>${esc(p.goal)}</h1><div class="ctx"><span>Срок: ${p.ctx.weeks} нед., до ${fmtL.format(dl)}</span><span>${hrs(p.ctx.hours)} ч в день</span><span>${esc(p.ctx.level)}</span>${p.ctx.hard?`<span>Тяжело: ${esc(p.ctx.hard)}</span>`:''}</div>${p.warning?`<p class="warn">${esc(p.warning)}</p>`:''}</section>`;
+  h+=`<section><div class="sh"><h2>Стратегии</h2><p>${p.chosen?'План собран по выбранной. Остальные — запасные варианты.':'Выберите подход, который вам ближе, — под него соберётся план.'}</p></div>`;
+  if(S.confirm&&S.confirm.type==='strat')h+=`<div class="confirm">План будет собран заново по другой стратегии, отметки о выполнении сбросятся.<button class="btn pri sm" data-act="yes">Пересобрать</button><button class="btn sm" data-act="no">Отмена</button></div>`;
+  h+=`<div class="srow">${p.strategies.map((s,i)=>stratCard(p,s,i)).join('')}</div></section>`;
+  h+=`<section class="plan">`;
+  if(S.busy==='plan'){const st=p.strategies.find(s=>s.id===S.pending);h+=`<div class="loading"><span class="spin"></span><span>Раскладываю «${esc(st?st.name:'')}» на этапы и задачи… <span id="ldn"></span></span></div>`}
+  else if(!p.stages||!p.chosen){h+=`<p class="empty">${S.err?esc(S.err):'Когда выберете стратегию, здесь появится план: этапы, конкретные задачи с оценкой эффективности и цветом сложности.'}</p>`}
+  else{
+    const st=p.strategies.find(s=>s.id===p.chosen)||{name:''};
+    const all=p.stages.flatMap(s=>s.tasks),dn=all.filter(isDone).length;
+    const sc=schedule(p);
+    h+=`<div class="sh"><h2>План: ${esc(st.name)}</h2><div class="pact"><button class="btn sm" data-act="copy">Скопировать текстом</button>${p.demo?'':'<button class="btn sm" data-act="del">Удалить</button>'}</div></div>`;
+    if(S.confirm&&S.confirm.type==='del')h+=`<div class="confirm">Удалить эту цель вместе с планом? Вернуть будет нельзя.<button class="btn pri sm" data-act="yes">Удалить</button><button class="btn sm" data-act="no">Отмена</button></div>`;
+    if(p.summary)h+=`<p class="sum">${esc(p.summary)}</p>`;
+    h+=`<div class="prog"><div class="pb"><i style="width:${all.length?Math.round(dn/all.length*100):0}%"></i></div><span>${dn} из ${all.length} задач · осталось около ${mins(sc.left)}</span></div>`;
+    h+=`<div class="legend"><span><i class="dot g"></i>легко</span><span><i class="dot y"></i>средне</span><span><i class="dot r"></i>сложно — цвет можно поменять под себя</span><span><b class="imp ih">8/10</b> насколько задача приближает к цели</span></div>`;
+    h+=`<ol class="stages">${p.stages.map((s,i)=>`<li class="stage${s.tasks.every(isDone)?' full':''}"><div class="stn">${i+1}</div><div class="stb"><h3>${esc(s.title)}</h3>${s.goal?`<p class="sg">${esc(s.goal)}</p>`:''}<ul class="tasks">${s.tasks.map(t=>taskRow(t,false)).join('')}</ul></div></li>`).join('')}</ol>`;
+  }
+  el.innerHTML=h+'</section>';
+}
+function renderDays(){
+  const el=$('#daysPane'),p=plan();
+  if(!p||!p.stages||!p.chosen){el.innerHTML=`<h2>По дням</h2><p class="empty">Здесь появится расписание на каждый день, когда план будет собран.</p>`;return}
+  const sc=schedule(p),dl=addD(fromKey(p.created),p.ctx.weeks*7),today=day0(new Date());
+  notePlanned(p,sc);
+  let fit;
+  if(!sc.left)fit=`<p class="fitok">Все задачи выполнены. Отличная работа!</p>`;
+  else if(sc.end<=dl)fit=`<p class="fitok">Успеваете: при ${hrs(p.ctx.hours)} ч в день план закончится ${fmtL.format(sc.end)}, срок — ${fmtL.format(dl)}.</p>`;
+  else{
+    let avail=0;for(let d=today;d<=dl;d=addD(d,1))if(!(p.off||[]).includes(d.getDay()))avail++;
+    const need=avail?Math.ceil(sc.left/avail/30)/2:0;
+    fit=avail?`<p class="fitno">Не успеваете к ${fmtL.format(dl)}: при ${hrs(p.ctx.hours)} ч в день план закончится ${fmtL.format(sc.end)}. Нужно около ${hrs(need)} ч в день — или попросите помощника сократить план.</p>`:`<p class="fitno">Срок цели уже прошёл. План продолжится до ${fmtL.format(sc.end)}.</p>`;
+  }
+  const hs=[0.5,1,1.5,2,3,4];if(!hs.includes(p.ctx.hours))hs.push(p.ctx.hours),hs.sort((a,b)=>a-b);
+  let h=`<h2>По дням</h2>${fit}<div class="ctl"><label>В день <select data-act="hours" aria-label="Часов в день">${hs.map(x=>`<option value="${x}"${x===p.ctx.hours?' selected':''}>${hrs(x)} ч</option>`).join('')}</select></label><div class="wd" role="group" aria-label="Рабочие дни">${WD.map(([n,v])=>`<button data-act="off" data-v="${v}" class="${(p.off||[]).includes(v)?'off':''}" aria-pressed="${(p.off||[]).includes(v)?'false':'true'}" title="${(p.off||[]).includes(v)?'Выходной':'Рабочий день'}">${n}</button>`).join('')}</div></div>`;
+  const shown=sc.days.slice(0,14),tk=key(today);
+  h+=shown.map(dd=>{
+    const isT=key(dd.d)===tk,done=isT?sc.doneToday:[];
+    const li=done.map(x=>`<li class="ok"><input type="checkbox" checked data-act="dtick" data-id="${x.t.id}" data-k="0" aria-label="Выполнено"><span class="dot ${DIFF[diffOf(x.t)][1]}"></span><span class="dn">${esc(x.t.title)}<small>${esc(x.s.title)}</small></span><span class="dm">${mins(x.t.minutes)}</span></li>`).join('')+
+      dd.items.map(x=>`<li><input type="checkbox" data-act="dtick" data-id="${x.t.id}" data-k="${x.k}" aria-label="Выполнено"><span class="dot ${DIFF[diffOf(x.t)][1]}"></span><span class="dn">${esc(x.t.title)}${x.t.repeat?` <em>(${x.k+1}/${x.t.repeat})</em>`:''}<small>${esc(x.s.title)}${x.parent?' · '+esc(x.parent.title):''}</small>${x.t.minutes>dd.cap?'<span class="big">Больше дневного времени — лучше разбить на шаги</span>':''}</span><span class="dm">${mins(x.t.minutes)}</span></li>`).join('');
+    return `<article class="day${isT?' today':''}"><div class="dt"><b>${dayLabel(dd.d)}</b><span>${mins(dd.used)} из ${mins(dd.cap)}</span></div><div class="load"><i class="${dd.used>dd.cap?'over':''}" style="width:${Math.min(100,Math.round(dd.used/dd.cap*100))}%"></i></div><ul>${li||'<li><span class="dn" style="color:var(--mute)">На сегодня задач нет</span></li>'}</ul></article>`;
+  }).join('');
+  const rest=sc.days.slice(14).filter(d=>d.items.length).length;
+  if(rest)h+=`<p class="more">Дальше ещё ${rest} дн. с задачами — до ${fmtL.format(sc.end)}</p>`;
+  el.innerHTML=h;
+}
+function renderChat(){
+  const p=plan(),el=$('#msgs');
+  if(!p){el.innerHTML='';return}
+  let h=`<p class="chint">${p.demo?'Пример диалога. ':''}Помощник видит ваш план и может менять его: сложность и важность задач, время в день, выходные, добавлять и убирать задачи.${S.ai==='off'?' Сейчас ИИ недоступен в этом окне — откройте приложение на claude.ai.':''}</p>`;
+  h+=(p.chat||[]).map(m=>`<div class="m ${m.r==='u'?'u':'a'}">${esc(m.x)}${m.n?`<small>Изменений в плане: ${m.n}</small>`:''}</div>`).join('');
+  if(S.busy==='chat')h+=`<div class="m a"><span class="spin" style="display:inline-block;width:14px;height:14px;vertical-align:middle"></span> Думаю…</div>`;
+  el.innerHTML=h;el.scrollTop=el.scrollHeight;
+}
+function renderLayout(){
+  document.body.dataset.view=S.view;
+  document.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.view));
+  const a=window.matchMedia('(max-width:999px)').matches?(S.view==='chat'?'chat':'days'):S.aside;
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===a));
+  $('#daysPane').classList.toggle('on',a==='days');$('#chatPane').classList.toggle('on',a==='chat');
+  $('#compose').classList.toggle('on',S.composing&&!S.profView);
+  $('#profileView').classList.toggle('on',S.profView);
+  $('#profBtn').classList.toggle('filled',profFilled());
+  {const g=gameOf(plan()),lv=lvlOf(g.xp),a=lvlXp(lv),b=lvlXp(lv+1);$('#lvlN').textContent=`Ур. ${lv}`;$('#lvlXp').textContent=`${g.xp} XP`;$('#lvlBar').style.width=Math.round((g.xp-a)/(b-a)*100)+'%'}
+  const n=PF.reduce((a,[k])=>a+S.profile[k].length,0);
+  $('#gProf').textContent=profFilled()?(n?`Ваш профиль учтётся: ${n} пунктов о сильных и слабых сторонах.`:'Ваш рассказ о себе учтётся. Разберите его в профиле — станет точнее.'):'Заполните «Мой профиль» — стратегии и сложность задач подстроятся под вас.';
+}
+function renderProfile(){
+  const f=S.profile,el=$('#profCards');
+  const ta=$('#pAbout');if(document.activeElement!==ta&&ta.value!==f.about)ta.value=f.about;
+  if(!(f.summary||PF.some(([k])=>f[k].length))){el.innerHTML='';return}
+  el.innerHTML=`<div class="fld" style="margin-top:22px"><span>Кратко о вас</span><input class="psum" id="pSummary" maxlength="300" value="${esc(f.summary)}"></div><div class="pgrid">${PF.map(([k,t,c])=>`<div class="pc"><h3><i class="dot ${c}"></i>${t}</h3><ul>${f[k].length?f[k].map((x,i)=>`<li>${esc(x)}<button data-act="pdel" data-k="${k}" data-i="${i}" aria-label="Убрать">×</button></li>`).join(''):'<li class="none">Пока пусто</li>'}</ul><form class="padd" data-k="${k}"><input maxlength="80" placeholder="Добавить" aria-label="Добавить: ${t}"><button class="btn sm" type="submit">+</button></form></div>`).join('')}</div>`;
+}
+function render(){renderSel();renderPlan();renderDays();renderChat();renderProfile();renderInterview();renderLayout()}
+let tt;function toast(m){const el=$('#toast');el.textContent=m;el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),2600)}
+const setBusy=b=>{S.busy=b;render()};
+const gStatus=m=>{$('#gStatus').textContent=m};
+
+/* ---------- действия ---------- */
+async function newGoal(e){
+  e.preventDefault();
+  if(S.busy)return;
+  const goal=str($('#gGoal').value,400);
+  if(goal.length<8){gStatus('Опишите цель чуть подробнее — хотя бы одним предложением.');return}
+  if(!S.sample){gStatus(S.ai==='wait'?'ИИ ещё подключается, попробуйте через пару секунд.':'ИИ недоступен в этом окне. Откройте приложение на claude.ai — там оно работает полностью. Пока можно посмотреть пример.');return}
+  const lv=document.querySelector('[name=lvl]:checked');
+  const ctx={weeks:+$('#gWeeks').value,hours:+$('#gHours').value,level:lv?lv.value:'Новичок',hard:str($('#gHard').value,200)};
+  $('#gGo').disabled=true;S.busy='strat';gStatus('Анализирую цель и подбираю стратегии…');
+  try{
+    const r=await ask(P.strategies(goal,ctx),'default',n=>gStatus(`Подбираю стратегии… получено ${n} символов ответа`));
+    const p={id:'p'+Date.now().toString(36),goal,ctx,created:key(new Date()),seq:0,off:[],chat:[],warning:str(r.warning,400)};
+    p.strategies=(Array.isArray(r.strategies)?r.strategies:[]).slice(0,4).map(s=>({id:nid(p,'a'),name:str(s.name,60)||'Стратегия',idea:str(s.idea,400),stages:(Array.isArray(s.stages)?s.stages:[]).slice(0,6).map(x=>str(x,40)).filter(Boolean),weeks:clamp(s.weeks,1,104,ctx.weeks),load:clamp(s.load,1,3,2),score:clamp(s.score,1,10,5),fit:str(s.fit),risk:str(s.risk),why:str(s.why,500),personal:str(s.personal)}));
+    if(p.strategies.length<2)throw new Error('few');
+    S.plans.unshift(p);S.cur=p.id;S.composing=false;S.err='';S.open={};S.busy=null;
+    $('#goalForm').reset();gStatus('');window.scrollTo(0,0);save(p);
+  }catch(err){gStatus(errText(err))}
+  finally{S.busy=null;$('#gGo').disabled=false;render()}
+}
+async function buildPlan(sid){
+  const p=plan();if(!p)return;
+  if(!S.sample){toast(S.ai==='wait'?'ИИ ещё подключается…':'ИИ недоступен в этом окне — откройте приложение на claude.ai.');return}
+  S.pending=sid;S.err='';setBusy('plan');
+  const st=p.strategies.find(s=>s.id===sid);
+  try{
+    const r=await ask(P.plan(p,st),'default',n=>{const el=$('#ldn');if(el)el.textContent=`получено ${n} символов`});
+    const stages=(Array.isArray(r.stages)?r.stages:[]).slice(0,6).map(s=>({id:nid(p,'s'),title:str(s.title,80)||'Этап',goal:str(s.goal),tasks:(Array.isArray(s.tasks)?s.tasks:[]).slice(0,8).map(t=>normTask(p,t))})).filter(s=>s.tasks.length);
+    if(!stages.length)throw new Error('empty');
+    p.stages=stages;p.chosen=sid;p.summary=str(r.summary,700);S.open={};
+    S.busy=null;save(p);
+  }catch(e){S.err=errText(e)}
+  finally{S.busy=null;S.pending=null;render()}
+}
+async function splitTask(id){
+  const p=plan(),f=findT(p,id);if(!f)return;
+  if(!S.sample){toast('ИИ недоступен в этом окне — откройте приложение на claude.ai.');return}
+  setBusy('split:'+id);
+  try{
+    const r=await ask(P.split(p,f.t),'quick');
+    const steps=r.atomic?[]:(Array.isArray(r.steps)?r.steps:[]).slice(0,6).map(s=>{const u=normTask(p,s,{minutes:15});u.impact=f.t.impact;u.priority=f.t.priority;return u});
+    if(steps.length<2){f.t.atomic=true;f.t.tip=str(r.tip,300)||f.t.tip}else{f.t.sub=steps;if(f.t.isDone)steps.forEach(u=>u.isDone=true)}
+    S.busy=null;save(p);
+  }catch(e){toast(errText(e))}
+  finally{S.busy=null;render()}
+}
+function updMic(){document.querySelectorAll('.mic').forEach(b=>{const on=S.listening&&b.dataset.target===S.micTarget;b.classList.toggle('rec',on);b.querySelector('span').textContent=on?'Остановить запись':'Надиктовать'});if(S.listening)$('#pStatus').textContent='Слушаю… говорите свободно, текст появится в поле.';else if($('#pStatus').textContent.startsWith('Слушаю'))$('#pStatus').textContent=''}
+const pStatus=m=>{$('#pStatus').textContent=m};
+const SAMPLE_PROFILE={about:'Работаю менеджером в офисе, в свободное время увлекаюсь нейросетями и пробую все новые сервисы. Легко разбираюсь в новых инструментах и хорошо объясняю их друзьям. Тяжело садиться за длинные тексты и первым писать незнакомым людям. Часто бросаю проекты через пару недель, когда пропадает интерес. Лучше работается по утрам до работы, по выходным отдыхаю. В маркетинге и продвижении почти ничего не понимаю.',summary:'Офисный менеджер, в свободное время увлекается нейросетями и новыми сервисами.',strengths:['быстро осваивает новые инструменты','хорошо разбирается в нейросетях','понятно объясняет сложное'],weaknesses:['почти не разбирается в маркетинге','слабо в продвижении'],hard:['писать длинные тексты','первым писать незнакомым людям'],easy:['пробовать и сравнивать сервисы','объяснять на примерах'],unfinished:['бросает проекты через пару недель'],style:['лучше работает утром до работы','по выходным отдыхает']};
+async function parseProfile(){
+  S.profile.about=str($('#pAbout').value,4000);const src=profSource();
+  if(src.length<60){pStatus('Пройдите интервью или расскажите о себе хотя бы в нескольких предложениях.');return}
+  if(!S.sample){saveProfile();pStatus(S.ai==='wait'?'ИИ ещё подключается, попробуйте через пару секунд. Текст сохранён.':'ИИ недоступен в этом окне — текст сохранён и всё равно учтётся в планах. Разобрать его на пункты можно на claude.ai.');renderLayout();return}
+  $('#pGo').disabled=true;S.busy='profile';pStatus('Собираю профиль из ваших ответов…');
+  try{
+    const r=await ask(P.profile(src),'default',n=>pStatus(`Разбираю рассказ… получено ${n} символов`));
+    const arr=v=>(Array.isArray(v)?v:[]).map(x=>str(x,80)).filter(Boolean).slice(0,10);
+    S.profile={...S.profile,summary:str(r.summary,300),...Object.fromEntries(PF.map(([k])=>[k,arr(r[k])]))};
+    saveProfile();pStatus('Готово. Проверьте пункты: лишнее уберите, недостающее добавьте.');
+  }catch(e){pStatus(errText(e))}
+  finally{S.busy=null;$('#pGo').disabled=false;render()}
+}
+function renderInterview(){
+  const box=$('#ivBox'),ae=document.activeElement;if(ae&&(ae.id==='ivA'||ae.id==='ivF'))return;
+  const iv=S.profile.iv||(S.profile.iv={i:0,ans:[]}),done=IQ.filter((q,i)=>iv.ans[i]&&String(iv.ans[i].a||'').trim()).length;
+  const dots=`<div class="ivdots" aria-label="Отвечено ${done} из ${IQ.length}">${IQ.map((q,i)=>`<i class="${iv.ans[i]&&String(iv.ans[i].a||'').trim()?'on':''}"></i>`).join('')}</div>`;
+  if(!S.ivOpen){
+    box.innerHTML=`<div class="ivc"><h2>Интервью о вас</h2><p>${IQ.length} вопросов, примерно 10–15 минут. Отвечать можно голосом.${S.sample?' Если ответ получится слишком общим, ИИ задаст одно уточнение.':''}</p><p class="ivwhy"><b>Почему это важно:</b> на ваши ответы опираются все агенты приложения. Чем конкретнее ответ — с примерами, ситуациями и цифрами, — тем точнее стратегии, сложность задач и размер шагов. Общие ответы дают общий план.</p><div class="acts"><button class="btn pri" data-act="ivStart">${done&&done<IQ.length?`Продолжить с вопроса ${Math.min(iv.i+1,IQ.length)}`:done?'Пройти ещё раз':'Начать интервью'}</button>${done?'<button class="btn" data-act="ivReset">Очистить ответы</button>':''}</div>${dots}</div>`;
+    return;
+  }
+  const i=iv.i,q=IQ[i],x=iv.ans[i]||(iv.ans[i]={a:'',fu:'',fa:''}),cv=clarity(x.a),[cl,cc]=clarityLabel(cv),tgt=x.fu?'ivF':'ivA';
+  box.innerHTML=`<div class="ivc"><div class="ivtop"><span>Вопрос ${i+1} из ${IQ.length}</span><div class="ivbar"><i style="width:${Math.round(i/IQ.length*100)}%"></i></div></div>
+  <h2>${esc(q[0])}</h2><p class="ivhint">${esc(q[1])}</p>
+  <textarea id="ivA" maxlength="1500" aria-label="Ваш ответ" placeholder="Ваш ответ…">${esc(x.a)}</textarea>
+  <div class="ivq"><span class="ivmeter"><i id="ivM" style="width:${cv}%;background:${cc}"></i></span><span id="ivQl">${x.a.trim()?cl:'Чем конкретнее, тем лучше'}</span></div>
+  ${x.fu?`<div class="ivfu"><p><b>Уточнение от ИИ:</b> ${esc(x.fu)}</p><textarea id="ivF" maxlength="1000" aria-label="Ответ на уточнение" placeholder="Ответ на уточнение…">${esc(x.fa||'')}</textarea></div>`:''}
+  <div class="acts"><button class="btn mic" data-act="mic" data-target="${tgt}" ${S.dict?'':'hidden'}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg><span>Надиктовать</span></button>
+  <button class="btn" data-act="ivBack"${i===0?' disabled':''}>Назад</button><button class="btn" data-act="ivSkip">Пропустить</button><button class="btn pri" data-act="ivNext" id="ivGo"${S.busy?' disabled':''}>${i===IQ.length-1?'Завершить и собрать профиль':'Дальше'}</button><button class="btn" data-act="ivPause">Пауза</button></div>
+  <p id="ivSt" style="color:var(--mute);font-size:14.5px;margin-top:10px;min-height:20px"></p>${dots}</div>`;
+  updMic();
+}
+const ivSt=m=>{const e=$('#ivSt');if(e)e.textContent=m};
+async function ivNext(){
+  const iv=S.profile.iv,i=iv.i,x=iv.ans[i]||(iv.ans[i]={a:'',fu:'',fa:''});
+  if(!String(x.a).trim()){ivSt('Напишите или надиктуйте ответ — или нажмите «Пропустить».');return}
+  if(S.listening)S.dict.stop().catch(()=>{});
+  if(S.sample&&!x.checked&&!x.fu){
+    S.busy='iv';$('#ivGo').disabled=true;ivSt('ИИ читает ответ…');
+    try{const r=await ask(P.interview(IQ[i][0],x.a),'quick');x.checked=true;const fu=str(r&&r.followup,200);if(r&&r.clear===false&&fu){x.fu=fu;S.busy=null;saveProfile();renderInterview();const fe=$('#ivF');if(fe)fe.focus();return}}
+    catch(e){x.checked=true}
+    finally{S.busy=null}
+  }
+  x.checked=true;
+  if(i<IQ.length-1){iv.i=i+1;saveProfile();renderInterview();const a=$('#ivA');if(a)a.focus()}
+  else{S.ivOpen=false;saveProfile();renderInterview();await parseProfile()}
+}
+/* ---------- журнал действий и детектор закономерностей ---------- */
+const ensureLog=p=>{p.log=p.log||{planned:{},done:[]};return p.log};
+function notePlanned(p,sc){
+  const tk=key(new Date()),d=sc.days.find(x=>key(x.d)===tk);if(!d)return;
+  const L=ensureLog(p),ids=d.items.map(x=>`${x.t.id}#${x.k}`),old=L.planned[tk]||[];
+  const merged=[...new Set([...old,...ids])];
+  if(merged.length!==old.length){L.planned[tk]=merged;const ks=Object.keys(L.planned).sort();while(ks.length>60)delete L.planned[ks.shift()];persist(p);setTimeout(()=>evaluate(p),0)}
+}
+function logDone(p,f,k){
+  const L=ensureLog(p),t=f.t,tk=key(new Date()),g=gameOf(p);
+  const tr=t.trains||(f.parent&&f.parent.trains)||'',us=t.uses||(f.parent&&f.parent.uses)||'';
+  const ev={id:t.id,k,d:tk,diff:diffOf(t),tr,us,on:(L.planned[tk]||[]).includes(`${t.id}#${k}`)};
+  L.done.push(ev);if(L.done.length>2000)L.done.shift();
+  const gain=XP[ev.diff]+(tr?15:0),before=lvlOf(g.xp);g.xp+=gain;toast(`+${gain} XP`);
+  if(lvlOf(g.xp)>before)queuePop({kind:'lvl',title:`Уровень ${lvlOf(g.xp)}`,text:'Вы стабильно двигаетесь к цели. Так держать!'});
+  saveGame(p);
+}
+function logUndo(p,id,k){
+  const L=ensureLog(p),g=gameOf(p);let j=-1;for(let i=L.done.length-1;i>=0;i--)if(L.done[i].id===id&&L.done[i].k===k){j=i;break}
+  if(j<0)return;const [ev]=L.done.splice(j,1);g.xp=Math.max(0,g.xp-(XP[ev.diff]+(ev.tr?15:0)));saveGame(p);
+}
+function stats(p){
+  const tk=key(new Date()),plans=p.demo?[p]:S.plans.filter(x=>!x.demo),evs=[];
+  for(const q of plans){const L=ensureLog(q);evs.push(...L.done);for(const s of q.stages||[])for(const t of s.tasks)for(const u of (t.sub&&t.sub.length?t.sub:[t]))if(!u.repeat&&u.isDone&&u.doneAt&&!L.done.some(e=>e.id===u.id))evs.push({id:u.id,k:0,d:u.doneAt,diff:diffOf(u),on:false})}
+  const days=new Set(evs.map(e=>e.d));let streak=0,d=new Date();if(!days.has(key(d)))d=addD(d,-1);while(days.has(key(d))){streak++;d=addD(d,-1)}
+  const all=(p.stages||[]).flatMap(s=>s.tasks);
+  return{n:evs.length,streak,hard:evs.filter(e=>e.diff==='hard').length,on:evs.filter(e=>e.on).length,uses:evs.filter(e=>e.us).length,pct:all.length?all.filter(isDone).length/all.length*100:0,evs};
+}
+function evaluate(p){
+  if(!p||!p.stages||!p.chosen)return;
+  const L=ensureLog(p),g=gameOf(p),tk=key(new Date()),wk=`${tk.slice(0,7)}-${Math.floor((new Date().getDate()-1)/7)}`;
+  const once=(id,pop)=>{if(g.seen[id])return;g.seen[id]=tk;queuePop(pop)};
+  const ach=(id,t,d,xp=30)=>{if(g.ach[id])return;g.ach[id]=tk;g.xp+=xp;queuePop({kind:'ach',title:t,text:d,xp})};
+  const st=stats(p);
+  /* достижения — сильные стороны */
+  for(const [id,t,d,fn] of ACH)if(fn(st))ach(id,t,d);
+  if(st.pct>=50)ach('half-'+p.id,'Половина пути',`Выполнена половина плана «${p.goal.slice(0,40)}»`,50);
+  if(st.pct>=100)ach('full-'+p.id,'План выполнен',`Все задачи плана «${p.goal.slice(0,40)}» сделаны`,100);
+  for(const s of p.stages)if(s.tasks.length&&s.tasks.every(isDone))ach(`stage-${p.id}-${s.id}`,`Этап «${s.title}» пройден`,'Ещё одна ступень позади.',50);
+  const gr={};for(const e of p.demo?L.done:st.evs)if(e.tr){const k=e.tr.toLowerCase();gr[k]=(gr[k]||0)+1}
+  for(const [k,n] of Object.entries(gr)){const lv=glevel(n);if(lv>=2)ach(`grow-${k}-${lv}`,`«${k}» — уровень ${lv} из 5`,lv<5?'То, что раньше давалось тяжело, получается всё увереннее.':'Это больше не слабая сторона.',20*lv);if(lv>=5)once(`move-${k}`,{kind:'ach',title:`«${k}» теперь ваша сильная сторона`,text:'Перенести в сильные стороны профиля?',acts:[['popMove','Перенести',k]]})}
+  /* предупреждения — слабые стороны */
+  const doneAt=new Map();for(const e of st.evs){const kk=e.id+'#'+e.k;if(!doneAt.has(kk)||doneAt.get(kk)>e.d)doneAt.set(kk,e.d)}
+  const past=Object.keys(L.planned).filter(d=>d<tk).sort(),weekAgo=key(addD(new Date(),-7)),slips=[];
+  for(const d of past)for(const kk of L.planned[d]){const dd=doneAt.get(kk);if(!dd||dd>d)slips.push({d,id:kk.split('#')[0]})}
+  const s7=slips.filter(x=>x.d>=weekAgo),cnt={};for(const x of s7)cnt[x.id]=(cnt[x.id]||0)+1;
+  for(const [id,n] of Object.entries(cnt)){const f=findT(p,id);if(n>=2&&f&&!isDone(f.t))once(`stuck-${id}-${n>=4?4:2}`,{kind:'warn',title:`«${f.t.title.length>60?f.t.title.slice(0,58)+'…':f.t.title}» переносится уже ${n} дн.`,text:'Так бывает, когда задача кажется большой или непонятной. Начните с первого шага на 5 минут.',acts:f.parent||f.t.repeat?[['popOpen','Открыть задачу',id]]:[['popSplit','Разбить на шаги',id],['popOpen','Открыть задачу',id]]})}
+  if(s7.length>=3)once('slip7-'+wk,{kind:'warn',title:`За неделю перенесено задач: ${s7.length}`,text:'Похоже, откладывание стало закономерностью. Добавить это в профиль, чтобы план подстроился?',acts:[['popProfile','Добавить в профиль','часто откладывает задачи']]});
+  const hs=s7.filter(x=>{const f=findT(p,x.id);return f&&diffOf(f.t)==='hard'}).length;
+  if(hs>=2&&hs/Math.max(1,s7.length)>=0.5)once('hard-'+wk,{kind:'warn',title:'Сложные задачи откладываются чаще остальных',text:'Они будут стоять первыми в дне, пока свежая голова, и дробиться мельче. Добавить в профиль?',acts:[['popProfile','Добавить в профиль','откладывает сложные задачи']]});
+  const last3=[1,2,3].map(n=>key(addD(new Date(),-n)));
+  if(last3.every(d=>(L.planned[d]||[]).length&&!st.evs.some(e=>e.d===d))){const u=S.profile.unfinished[0];once('stall-'+tk,{kind:'warn',title:'3 дня без выполненных задач',text:(u?`Вы писали о себе: «${u}». Похоже, это тот самый момент. `:'Именно в такие дни цели чаще всего бросают. ')+'Сделайте сегодня одну задачу на 5–15 минут — и серия начнётся заново.',acts:[['popDays','Задачи на сегодня','']]})}
+  saveGame(p);renderLayout();
+}
+function queuePop(x){S.pops=S.pops||[];if(S.pops.length<6)S.pops.push(x);if(!S.popOn)nextPop()}
+function nextPop(){
+  const el=$('#pop'),x=(S.pops||[]).shift();clearTimeout(S.popT);
+  if(!x){el.innerHTML='';S.popOn=false;return}
+  S.popOn=true;
+  const lab=x.kind==='ach'?'Новое достижение':x.kind==='lvl'?'Новый уровень':'Обратите внимание';
+  el.innerHTML=`<div class="popc ${x.kind==='warn'?'warn':''}" role="alertdialog" aria-label="${esc(lab)}"><div class="pico">${x.kind==='warn'?'!':x.kind==='lvl'?STAR:TROPHY}</div><div><small>${lab}</small><b>${esc(x.title)}</b><p>${esc(x.text)}</p>${x.xp?`<span class="pxp">+${x.xp} XP</span>`:''}${x.acts?`<div class="pacts">${x.acts.map(([a,l,v])=>`<button class="btn sm${x.kind==='warn'?' pri':''}" data-act="${a}" data-id="${esc(v)}" data-v="${esc(v)}">${esc(l)}</button>`).join('')}</div>`:''}</div><button class="pclose" data-act="popClose" aria-label="Закрыть">×</button></div>`;
+  if(x.kind!=='warn'&&!x.acts)S.popT=setTimeout(nextPop,6500);
+}
+function renderAch(){
+  const g=gameOf(plan()),lv=lvlOf(g.xp),a=lvlXp(lv),b=lvlXp(lv+1);
+  const earned=Object.keys(g.ach);
+  const extra=earned.filter(id=>!ACH.some(x=>x[0]===id));
+  $('#achBody').innerHTML=`<button class="pclose" data-act="achClose" aria-label="Закрыть">×</button><h2>Уровень ${lv}</h2><div class="achl"><span class="lbar"><i style="width:${Math.round((g.xp-a)/(b-a)*100)}%"></i></span><span>${g.xp} XP · до уровня ${lv+1} — ${b-g.xp} XP</span></div>
+  <div class="achg">${ACH.map(([id,t,d])=>`<div class="acht${g.ach[id]?'':' off'}"><div class="pico">${TROPHY}</div><div><b>${esc(t)}</b><span>${esc(d)}</span></div></div>`).join('')}${extra.map(id=>`<div class="acht"><div class="pico">${STAR}</div><div><b>${esc(id.startsWith('stage-')?'Этап пройден':id.startsWith('grow-')?'«'+id.split('-').slice(1,-1).join('-')+'» — уровень '+id.split('-').pop():id.startsWith('half-')?'Половина пути':'План выполнен')}</b><span>${esc(g.ach[id])}</span></div></div>`).join('')}</div>`;
+}
+function applyOps(p,ops){
+  let n=0;
+  for(const o of ops.slice(0,20)){
+    if(!o||typeof o!=='object')continue;
+    const f=o.id?findT(p,String(o.id)):null;
+    switch(o.op){
+      case 'set_difficulty':if(f&&DIFF[o.value]){f.t.my=o.value;n++}break;
+      case 'set_priority':if(f){f.t.priority=clamp(o.value,1,3,2);n++}break;
+      case 'edit_task':if(f){if(o.title)f.t.title=str(o.title,160);if(o.minutes)f.t.minutes=clamp(o.minutes,5,240,f.t.minutes);if(o.repeat!==undefined&&!f.parent){f.t.repeat=clamp(o.repeat,0,60,0);if(f.t.repeat===1)f.t.repeat=0}if(o.gap)f.t.gap=clamp(o.gap,1,14,7);n++}break;
+      case 'add_task':{const s=(p.stages||[]).find(x=>x.id===o.stage)||(p.stages||[]).slice(-1)[0];if(s){s.tasks.push(normTask(p,o));n++}break}
+      case 'remove_task':if(f){if(f.parent)f.parent.sub=f.parent.sub.filter(x=>x!==f.t);else f.s.tasks=f.s.tasks.filter(x=>x!==f.t);n++}break;
+      case 'set_hours':{const h=Number(o.value);if(h>=0.25&&h<=12){p.ctx.hours=Math.round(h*4)/4;n++}break}
+      case 'set_days_off':if(Array.isArray(o.value)){const v=[...new Set(o.value.map(Number).filter(x=>Number.isInteger(x)&&x>=0&&x<=6))];if(v.length<7){p.off=v;n++}}break;
+    }
+  }
+  for(const s of p.stages||[])s.tasks=s.tasks.filter(Boolean);
+  p.stages=(p.stages||[]).filter(s=>s.tasks.length);
+  return n;
+}
+async function sendChat(e){
+  if(e)e.preventDefault();
+  const p=plan(),inp=$('#chatIn'),msg=str(inp.value,600);
+  if(!msg||!p||S.busy)return;
+  inp.value='';
+  p.chat=p.chat||[];p.chat.push({r:'u',x:msg});
+  if(!p.stages){p.chat.push({r:'a',x:'Сначала выберите стратегию — тогда у меня будет план, с которым можно работать.'});save(p);return}
+  if(!S.sample){p.chat.push({r:'a',x:'ИИ недоступен в этом окне, поэтому я не могу изменить план. Откройте приложение на claude.ai.'});save(p);return}
+  setBusy('chat');
+  try{const r=await ask(P.assist(p,msg),'default');const n=applyOps(p,Array.isArray(r.ops)?r.ops:[]);p.chat.push({r:'a',x:str(r.reply,800)||'Готово.',n})}
+  catch(err){p.chat.push({r:'a',x:errText(err)})}
+  p.chat=p.chat.slice(-40);S.busy=null;save(p);
+}
+function tick(id,k){
+  const p=plan(),f=findT(p,id);if(!f)return;const t=f.t,tk=key(new Date());
+  if(t.repeat){const c=t.doneCount||0;if(k===undefined)t.doneCount=c>=t.repeat?t.repeat-1:c+1;else t.doneCount=k<c?k:k+1;t.doneCount=Math.max(0,Math.min(t.repeat,t.doneCount));if(t.doneCount>c)logDone(p,f,c);else if(t.doneCount<c)logUndo(p,t.id,t.doneCount)}
+  else{t.isDone=!t.isDone;t.doneAt=t.isDone?tk:null;if(t.isDone)logDone(p,f,0);else logUndo(p,t.id,0)}
+  save(p);evaluate(p);
+}
+function asText(p){
+  const st=p.strategies.find(x=>x.id===p.chosen);
+  let s=`Цель: ${p.goal}\nСрок: ${p.ctx.weeks} нед., ${hrs(p.ctx.hours)} ч в день\n`;if(st)s+=`Стратегия: ${st.name}\n`;
+  (p.stages||[]).forEach((g,i)=>{s+=`\n${i+1}. ${g.title}\n`;g.tasks.forEach(t=>{s+=`  ${isDone(t)?'[x]':'[ ]'} ${t.title} — ${mins(t.minutes)}${t.repeat?` × ${t.repeat}`:''}, эффективность ${t.impact}/10, ${DIFF[diffOf(t)][0].toLowerCase()}\n`;(t.sub||[]).forEach(u=>{s+=`      ${u.isDone?'[x]':'[ ]'} ${u.title} — ${mins(u.minutes)}\n`})})});
+  return s;
+}
+
+document.addEventListener('click',e=>{
+  if(e.target.id==='achModal'){e.target.classList.remove('on');return}
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const a=b.dataset.act,id=b.dataset.id,p=plan();
+  if(a==='profile'){S.profView=true;S.composing=false;S.view='plan';S.confirm=null;render();window.scrollTo(0,0)}
+  else if(a==='closeProfile'){S.profView=false;render()}
+  else if(a==='ivStart'){const iv=S.profile.iv;const done=IQ.filter((q,i)=>iv.ans[i]&&String(iv.ans[i].a||'').trim()).length;if(done>=IQ.length)iv.i=0;S.ivOpen=true;renderInterview();const x=$('#ivA');if(x)x.focus()}
+  else if(a==='ivReset'){S.profile.iv={i:0,ans:[]};saveProfile();renderInterview()}
+  else if(a==='ivPause'){S.ivOpen=false;if(S.listening)S.dict.stop().catch(()=>{});saveProfile();renderInterview()}
+  else if(a==='ivBack'){const iv=S.profile.iv;if(iv.i>0){iv.i--;saveProfile();renderInterview()}}
+  else if(a==='ivSkip'){const iv=S.profile.iv;if(iv.i<IQ.length-1){iv.i++;saveProfile();renderInterview()}else{S.ivOpen=false;saveProfile();renderInterview();parseProfile()}}
+  else if(a==='ivNext'){if(!S.busy)ivNext()}
+  else if(a==='ach'){renderAch();$('#achModal').classList.add('on')}
+  else if(a==='achClose'){$('#achModal').classList.remove('on')}
+  else if(a==='popClose'){nextPop()}
+  else if(a==='popSplit'){nextPop();S.open[id]=true;S.profView=false;S.composing=false;S.view='plan';render();splitTask(id)}
+  else if(a==='popOpen'){nextPop();S.open[id]=true;S.profView=false;S.composing=false;S.view='plan';render();const el=document.querySelector(`.tt[data-id="${CSS.escape(id)}"]`);if(el)el.scrollIntoView({block:'center'})}
+  else if(a==='popProfile'){nextPop();const v=b.dataset.v;if(!S.profile.weaknesses.includes(v)){S.profile.weaknesses.push(v);saveProfile()}toast('Добавлено в профиль');renderLayout()}
+  else if(a==='popMove'){nextPop();const v=b.dataset.v.toLowerCase();for(const k of ['weaknesses','hard'])S.profile[k]=S.profile[k].filter(x=>x.toLowerCase()!==v);S.profile.strengths.push(b.dataset.v);saveProfile();toast('Перенесено в сильные стороны');render()}
+  else if(a==='popDays'){nextPop();S.view='days';S.aside='days';S.profView=false;renderLayout()}
+  else if(a==='mic'){if(!S.dict)return;if(S.listening){S.dict.stop().catch(()=>{});return}S.micTarget=b.dataset.target||'pAbout';S.dict.start().catch(e=>pStatus(e&&e.code==='not_granted'?'Доступ к микрофону не разрешён — можно просто печатать.':'Не удалось включить микрофон. Попробуйте ещё раз.'))}
+  else if(a==='phint'){const ta=$('#pAbout');ta.value=(ta.value.trimEnd()+(ta.value.trim()?'\n':'')+b.textContent+': ').trimStart();ta.focus();S.profile.about=ta.value}
+  else if(a==='exProfile'){S.profile={...emptyProfile(),...JSON.parse(JSON.stringify(SAMPLE_PROFILE))};saveProfile();pStatus('Это пример профиля — замените его рассказом о себе.');render()}
+  else if(a==='parseProfile'){if(!S.busy)parseProfile()}
+  else if(a==='pdel'){S.profile[b.dataset.k].splice(Number(b.dataset.i),1);saveProfile();render()}
+  else if(a==='clearProfile'){if(b.dataset.sure){S.profile=emptyProfile();saveProfile();pStatus('Профиль удалён.');delete b.dataset.sure;b.textContent='Удалить профиль';render()}else{b.dataset.sure='1';b.textContent='Точно удалить? Нажмите ещё раз'}}
+  else if(a==='compose'){S.profView=false;S.composing=true;S.view='plan';render();window.scrollTo(0,0);setTimeout(()=>$('#gGoal').focus(),50)}
+  else if(a==='cancel'){S.composing=false;gStatus('');render()}
+  else if(a==='ex'){$('#gGoal').value=b.textContent;$('#gGoal').focus()}
+  else if(a==='choose'){if(S.busy||!p)return;if(p.chosen&&p.chosen!==id&&p.stages){S.confirm={type:'strat',id};render()}else buildPlan(id)}
+  else if(a==='yes'){const c=S.confirm;S.confirm=null;if(!c)return;if(c.type==='strat')buildPlan(c.id);else if(c.type==='del'){S.plans=S.plans.filter(x=>x.id!==p.id);if(S.db)S.db.doc(`data/users/${S.uid}/${p.id}`).delete().catch(()=>{});if(!S.plans.length)S.plans=[makeDemo()];S.cur=S.plans[0].id;lsSave();render()}}
+  else if(a==='no'){S.confirm=null;render()}
+  else if(a==='toggle'){S.open[id]=!S.open[id];render()}
+  else if(a==='tick'){e.preventDefault();tick(id)}
+  else if(a==='dtick'){e.preventDefault();tick(id,Number(b.dataset.k))}
+  else if(a==='diff'){const f=findT(p,id);if(f){f.t.my=b.dataset.v;save(p)}}
+  else if(a==='split'){if(!S.busy)splitTask(id)}
+  else if(a==='copy'){navigator.clipboard.writeText(asText(p)).then(()=>toast('План скопирован')).catch(()=>toast('Не удалось скопировать'))}
+  else if(a==='del'){S.confirm={type:'del'};render()}
+  else if(a==='view'){S.view=b.dataset.v;renderLayout();window.scrollTo(0,0)}
+  else if(a==='aside'){S.aside=b.dataset.v;renderLayout()}
+  else if(a==='off'){const v=Number(b.dataset.v),o=new Set(p.off||[]);o.has(v)?o.delete(v):o.add(v);if(o.size<7){p.off=[...o];save(p)}else toast('Нужен хотя бы один рабочий день')}
+  else if(a==='sug'){$('#chatIn').value=b.textContent;sendChat()}
+});
+document.addEventListener('change',e=>{
+  if(e.target.id==='pSummary'){S.profile.summary=str(e.target.value,300);saveProfile()}
+  else if(e.target.id==='planSel'){S.profView=false;S.cur=e.target.value;setTimeout(()=>evaluate(plan()),300);S.open={};S.confirm=null;S.err='';S.composing=false;lsSave();render()}
+  else if(e.target.dataset.act==='hours'){const p=plan();p.ctx.hours=Number(e.target.value);save(p)}
+});
+$('#goalForm').addEventListener('submit',newGoal);
+document.addEventListener('input',e=>{const t=e.target,iv=S.profile.iv;if(t.id==='ivA'){const x=iv.ans[iv.i]||(iv.ans[iv.i]={a:'',fu:'',fa:''});x.a=t.value;x.checked=false;const cv=clarity(t.value),[cl,cc]=clarityLabel(cv),m=$('#ivM');if(m){m.style.width=cv+'%';m.style.background=cc}const q=$('#ivQl');if(q)q.textContent=t.value.trim()?cl:'Чем конкретнее, тем лучше'}else if(t.id==='ivF'){iv.ans[iv.i].fa=t.value}else if(t.id==='pAbout'){S.profile.about=t.value}else return;clearTimeout(S.pt);S.pt=setTimeout(()=>{saveProfile();renderLayout()},800)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#achModal').classList.remove('on')}});
+document.addEventListener('submit',e=>{const fm=e.target.closest('.padd');if(!fm)return;e.preventDefault();const inp=fm.querySelector('input'),v=str(inp.value,80);if(!v)return;S.profile[fm.dataset.k].push(v);saveProfile();render();const ni=document.querySelector(`.padd[data-k="${fm.dataset.k}"] input`);if(ni)ni.focus()});
+
+$('#chatForm').addEventListener('submit',sendChat);
+$('#chatIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat()}});
+window.matchMedia('(max-width:999px)').addEventListener('change',renderLayout);
+
+/* ---------- старт ---------- */
+try{const raw=JSON.parse(localStorage.getItem(LS)||'null');if(raw&&Array.isArray(raw.plans)&&raw.plans.length){S.plans=raw.plans;S.cur=raw.cur}}catch(e){}
+try{const pr=JSON.parse(localStorage.getItem(LS+'.profile')||'null');if(pr&&typeof pr==='object')S.profile={...emptyProfile(),...pr}}catch(e){}
+S.game=emptyGame();try{const gm=JSON.parse(localStorage.getItem(LS+'.game')||'null');if(gm&&typeof gm==='object')S.game={...emptyGame(),...gm}}catch(e){}
+if(!S.plans.some(p=>p.demo))S.plans.push(makeDemo());
+else{const i=S.plans.findIndex(p=>p.demo);const d=S.plans[i];if(d.created!==key(addD(day0(new Date()),-3))&&!d.touched)S.plans[i]=makeDemo()}
+if(!plan())S.cur=(S.plans.find(p=>!p.demo)||S.plans[0]).id;
+render();renderPill();
+setTimeout(()=>evaluate(plan()),900);
+initCloud();
+}
+</script>
+</body>
+</html>
