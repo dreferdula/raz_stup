@@ -100,10 +100,13 @@ def issues(repo):
         subprocess.run(["gh", "label", "create", n, "--color", c, "--force", "-R", repo], check=True)
     for name in M.values():
         subprocess.run(["gh", "api", f"repos/{repo}/milestones", "-f", f"title={name}"], capture_output=True)
+    ms = {m["title"]: m["number"] for m in json.loads(gh("api", f"repos/{repo}/milestones"))}
     for b in B:
         body = f"**Готово, когда:** {b[5]}\n\nРазмер: {b[3]}. Процесс: docs/workflow.md"
-        gh("issue", "create", "-R", repo, "-t", b[4], "-b", body,
-           "-l", f"area:{b[1]}", "-l", b[2], "-l", b[3], "-m", M[b[0]])
+        payload = {"title": b[4], "body": body, "milestone": ms[M[b[0]]],
+                   "labels": [f"area:{b[1]}", b[2], b[3]]}
+        subprocess.run(["gh", "api", f"repos/{repo}/issues", "--input", "-"],
+                       input=json.dumps(payload), check=True, capture_output=True, text=True)
 
 if __name__ == "__main__":
     if sys.argv[1] == "md":
