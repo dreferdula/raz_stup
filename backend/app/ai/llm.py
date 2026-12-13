@@ -30,9 +30,7 @@ class Completion:
 
 
 class LLM(Protocol):
-    def complete(
-        self, *, model: str, system: str, messages: list[Message], max_tokens: int
-    ) -> Completion: ...
+    def complete(self, *, model: str, system: str, messages: list[Message], max_tokens: int) -> Completion: ...
 
 
 class AnthropicLLM:
