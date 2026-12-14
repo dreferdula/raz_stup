@@ -70,6 +70,20 @@ def set_about(c: Connection, user_id: UUID, about: str) -> None:
     )
 
 
+def set_summary(c: Connection, user_id: UUID, summary: str) -> None:
+    c.execute(
+        text(
+            "INSERT INTO profiles (user_id, summary) VALUES (:u, :s) "
+            "ON CONFLICT (user_id) DO UPDATE SET summary = :s, updated_at = now()"
+        ),
+        {"u": user_id, "s": summary},
+    )
+
+
+def clear_answers(c: Connection, user_id: UUID) -> None:
+    c.execute(text("DELETE FROM interview_answers WHERE user_id = :u"), {"u": user_id})
+
+
 def add_item(c: Connection, user_id: UUID, kind: str, item: str, source: str = "manual") -> int | None:
     return c.execute(
         text(

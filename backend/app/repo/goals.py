@@ -87,3 +87,9 @@ def choose_strategy(c: Connection, goal_id: UUID, strategy_id: UUID, drop_plan: 
 
 def user_tier(c: Connection, user_id: UUID) -> str:
     return c.execute(text("SELECT tier::text FROM users WHERE id = :u"), {"u": user_id}).scalar() or "free"
+
+
+def update_goal(c: Connection, goal_id: UUID, fields: dict) -> None:
+    for k in ("hours_per_day", "days_off"):
+        if k in fields:
+            c.execute(text(f"UPDATE goals SET {k} = :v WHERE id = :g"), {"v": fields[k], "g": goal_id})

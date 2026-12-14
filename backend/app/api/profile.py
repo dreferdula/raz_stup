@@ -51,12 +51,14 @@ class ProfileOut(BaseModel):
 
 
 class AboutIn(BaseModel):
-    about: str = Field(max_length=4000)
+    about: str | None = Field(None, max_length=4000)
+    summary: str | None = Field(None, max_length=300, description="«Кратко о себе» можно поправить вручную")
 
 
 class ItemIn(BaseModel):
     kind: Kind
     text: str = Field(min_length=1, max_length=80)
+    source: Literal["manual", "detector"] = Field("manual", description="detector — человек принял окно «!»")
 
     @field_validator("text")
     @classmethod
@@ -139,14 +141,17 @@ def get_profile(user: User, eng: Eng) -> dict:
 def set_about(body: AboutIn, user: User, eng: Eng) -> dict:
     """Рассказ о себе своими словами (можно надиктовать). Учитывается при сборке профиля."""
     with eng.begin() as c:
-        repo.set_about(c, user.id, body.about.strip())
+        if body.about is not None:
+            repo.set_about(c, user.id, body.about.strip())
+        if body.summary is not None:
+            repo.set_summary(c, user.id, body.summary.strip())
     return _profile(eng, user)
 
 
 @router.post("/profile/items", response_model=ProfileOut, status_code=status.HTTP_201_CREATED)
 def add_item(body: ItemIn, user: User, eng: Eng) -> dict:
     with eng.begin() as c:
-        repo.add_item(c, user.id, body.kind, body.text)
+        repo.add_item(c, user.id, body.kind, body.text, body.source)
     return _profile(eng, user)
 
 
@@ -193,6 +198,14 @@ def clear_profile(user: User, eng: Eng) -> Response:
 @router.get("/interview", response_model=InterviewOut)
 def get_interview(user: User, eng: Eng) -> dict:
     return _interview(eng, user)
+
+
+@router.delete("/interview", status_code=status.HTTP_204_NO_CONTENT)
+def reset_interview(user: User, eng: Eng) -> Response:
+    """Начать интервью заново. Профиль при этом не меняется."""
+    with eng.begin() as c:
+        repo.clear_answers(c, user.id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 No = Annotated[int, Path(ge=1, le=12, description="Номер вопроса, 1–12")]
