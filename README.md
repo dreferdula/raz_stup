@@ -23,11 +23,11 @@
 | Слой | Технология |
 |---|---|
 | Интерфейс | HTML/CSS/JS, один файл (`frontend/index.html`) |
-| Сервер | Python 3.12, FastAPI, Pydantic (этап 5) |
+| Сервер | Python 3.12, FastAPI, Pydantic, SQLAlchemy Core, psycopg 3 |
 | ИИ | Claude API: Sonnet 5.5 для стратегий, Haiku 5.5 для мелких запросов |
 | База | PostgreSQL 16, миграции Alembic (`db/schema.sql`) |
-| Тесты | pytest, Playwright, Locust |
-| Поставка | Docker, docker-compose, GitHub Actions |
+| Тесты | pytest, Playwright; Locust — на вехе M2 |
+| Поставка | Docker, docker-compose, GitHub Actions — на вехе M3 |
 
 ## Запуск целиком на своём компьютере (macOS)
 
@@ -61,34 +61,31 @@ uvicorn app.main:app --reload  # открой http://localhost:8000
 
 ```
 frontend/   интерфейс: один файл, работает и через сервер, и как прототип на claude.ai
-backend/    сервер на FastAPI — пишется на вехе M1 (задачи #1–#11)
+backend/    сервер на FastAPI: API, 6 ИИ-агентов, планировщик, игра, вход по почте
 db/         схема PostgreSQL и проверочный скрипт
 docs/       бэклог, процесс разработки
 tools/      сборка интерфейса, бэклог, сквозная проверка в браузере (e2e_server.py + e2e_flow.py)
 ```
 
-Целевая структура сервера:
+Структура сервера:
 
 ```
 backend/
   app/
-    main.py        создание приложения, подключение роутеров, /health
+    main.py        создание приложения, роутеры, обработчики ошибок, отдача интерфейса
     config.py      настройки из .env
     db.py          подключение к PostgreSQL
-    repo/          запросы к базе: цели, стратегии, профиль (SQL, схема — db/schema.sql)
-    schemas/       формат запросов и ответов API, схемы ответов ИИ (Pydantic)
-    api/           эндпоинты: auth, goals, plan, profile, interview, chat, game
-    services/      логика: планировщик по дням (опыт, достижения и детекторы «!» — задача #9)
-    ai/            клиент Claude API, 6 промптов агентов, разбор и проверка JSON
-  migrations/      миграции Alembic
-  tests/           unit и integration
-  Dockerfile
-  pyproject.toml
+    api/           эндпоинты: auth, goals, plan, profile (вместе с интервью), game, health
+    ai/            клиент Claude API, промпты 6 агентов (ai/prompts/*.md), разбор JSON,
+                   схемы ответов (Pydantic), повтор, журнал ai_requests, дневной лимит
+    services/      логика без ИИ: планировщик по дням, опыт и детекторы «!», отправка писем
+    repo/          запросы к базе на SQL (схема — db/schema.sql)
+  migrations/      миграции Alembic (0001–0003)
+  tests/           175 тестов: 104 без базы и 71 на PostgreSQL (`pytest -m db`)
 ```
 
-Прототип v3 работает без своего сервера: ИИ и хранение даёт платформа claude.ai.
-На вехе M1 промпты, планировщик и игровая логика переезжают в `backend/`,
-а интерфейс начинает ходить в API этого сервера.
+Веха M1 закрыта: промпты, планировщик и игровая логика перенесены на сервер,
+интерфейс ходит в его API. Прототип на claude.ai продолжает работать как раньше.
 
 ## Проверка схемы БД
 
@@ -100,17 +97,20 @@ psql -d stupeni -f db/test_schema.sql   # тестовые данные и пр�
 
 ## Секреты
 
-Ключ Claude API хранится только в `.env` на сервере и в GitHub Secrets.
-В репозиторий он не попадает: `.env` в `.gitignore`, шаблон — `.env.example`.
+Ключи Claude API и Resend хранятся только в `.env` на сервере и в GitHub Secrets.
+В репозиторий они не попадают: `.env` в `.gitignore`, шаблон — `.env.example`.
 
 ## Статус
 
 | Этап | Статус |
 |---|---|
 | 1. Идея и анализ | готово |
-| 2. Требования и проектирование | почти готово |
+| 2. Требования и проектирование | готово |
 | 3. Архитектура, стек, БД | готово |
-| 4. Планирование | в работе |
-| 5–10. Разработка, QA, CI, CD, DevOps, эксплуатация | впереди |
+| 4. Планирование | готово, работа идёт по доске |
+| 5. Разработка | веха M1 закрыта |
+| 6. QA | веха M2 — в работе |
+| 7–10. CI, CD, DevOps, эксплуатация | вехи M3–M4 |
 
+Доска: [GitHub Projects «Ступени — разработка»](https://github.com/users/dreferdula/projects/1).
 Процесс разработки: [docs/workflow.md](docs/workflow.md). Бэклог: [docs/backlog.md](docs/backlog.md).
