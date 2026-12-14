@@ -25,7 +25,7 @@ async def main():
         ok('письмо' in (await pg.inner_text('#lgMsg')),'после отправки — «письмо в пути»')
         await pg.goto(mail()['link']);await pg.wait_for_timeout(1200)
         ok(await pg.locator('#login:not([hidden])').count()==0,'по ссылке из письма — вход выполнен')
-        ok('запросов сегодня' in await pg.inner_text('#aiPill'),'пилюля ИИ: '+await pg.inner_text('#aiPill'))
+        ok('осталось' in await pg.inner_text('#aiPill'),'пилюля ИИ: '+await pg.inner_text('#aiPill'))
         ok(await pg.evaluate("document.querySelector('#compose').classList.contains('on')"),'целей нет — открыта форма новой цели')
         # новая цель
         await pg.fill('#gGoal','Найти первых 5 клиентов для ИИ-агентства');
