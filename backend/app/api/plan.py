@@ -3,10 +3,9 @@
 """
 
 import math
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from typing import Annotated, Any, Literal
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
@@ -16,7 +15,9 @@ from app.ai import agents
 from app.ai.context import GoalContext
 from app.ai.deps import get_ai_service
 from app.ai.service import AIService
-from app.api.deps import CurrentUser, current_user, engine
+from app.api.deps import CurrentUser, current_user, engine, user_today
+from app.api.game import CheckOut, run_check
+from app.repo import game as game_repo
 from app.repo import goals as goals_repo
 from app.repo import plan as repo
 from app.repo.profile import load_profile
@@ -87,8 +88,9 @@ class DoneIn(BaseModel):
 
 class DoneOut(BaseModel):
     task: TaskOut
-    xp: int
+    xp: int = Field(description="Сколько опыта дала (или забрала) эта отметка")
     was_planned: bool | None = None
+    game: CheckOut | None = Field(None, description="Уровень и новые окна: достижения, предупреждения «!»")
 
 
 class TaskPatch(BaseModel):
@@ -143,15 +145,6 @@ def _task(eng: Engine, user: CurrentUser, task_id: UUID) -> dict:
     if t is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Задача не найдена")
     return t
-
-
-def _today(eng: Engine, user: CurrentUser) -> date:
-    with eng.connect() as c:
-        tz = c.execute(text("SELECT tz FROM users WHERE id = :u"), {"u": user.id}).scalar() or "UTC"
-    try:
-        return datetime.now(ZoneInfo(tz)).date()
-    except Exception:
-        return datetime.now(ZoneInfo("UTC")).date()
 
 
 def _plan_out(eng: Engine, goal: dict) -> dict:
@@ -251,10 +244,13 @@ def mark_done(task_id: UUID, user: User, eng: Eng, body: DoneIn | None = None) -
         raise HTTPException(status.HTTP_409_CONFLICT, "Отмечайте шаги внутри задачи")
     if t["is_done"]:
         raise HTTPException(status.HTTP_409_CONFLICT, "Задача уже выполнена")
-    day = (body.done_on if body else None) or _today(eng, user)
+    day = (body.done_on if body else None) or user_today(eng, user)
+    with eng.connect() as c:
+        xp_before = game_repo.total_xp(c, user.id)
     with eng.begin() as c:
         res = repo.complete(c, t, t["goal_id"], day)
-    return {"task": _task_out(eng, user, task_id), "xp": res["xp"], "was_planned": res["was_planned"]}
+    g = run_check(eng, user, t["goal_id"], day, xp_before)
+    return {"task": _task_out(eng, user, task_id), "xp": res["xp"], "was_planned": res["was_planned"], "game": g}
 
 
 @router.delete("/api/tasks/{task_id}/done", response_model=DoneOut)
@@ -302,7 +298,7 @@ def get_schedule(
     today: Annotated[date | None, Query(description="По умолчанию — сегодня у пользователя")] = None,
 ) -> dict:
     goal = _goal(eng, user, goal_id)
-    day0 = today or _today(eng, user)
+    day0 = today or user_today(eng, user)
     with eng.connect() as c:
         stages = repo.load_plan(c, goal_id)
     titles = {str(t["id"]): t for s in stages for t in s["tasks"]}

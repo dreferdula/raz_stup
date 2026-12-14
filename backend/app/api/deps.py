@@ -1,8 +1,10 @@
 """Общие зависимости эндпоинтов."""
 
 from dataclasses import dataclass
+from datetime import date, datetime
 from typing import Annotated
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from fastapi import Depends, Header, HTTPException, status
 from sqlalchemy import Engine, text
@@ -37,3 +39,13 @@ def current_user(
     if tier is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Нужно войти")
     return CurrentUser(x_user_id, tier)
+
+
+def user_today(eng: Engine, user: CurrentUser) -> date:
+    """Сегодняшняя дата в часовом поясе пользователя."""
+    with eng.connect() as c:
+        tz = c.execute(text("SELECT tz FROM users WHERE id = :u"), {"u": user.id}).scalar() or "UTC"
+    try:
+        return datetime.now(ZoneInfo(tz)).date()
+    except Exception:
+        return datetime.now(ZoneInfo("UTC")).date()
