@@ -1,7 +1,8 @@
 """Начальная схема: 17 таблиц и представление slips.
 
-Источник схемы — db/schema.sql в корне репозитория (он же приложение Б отчёта),
-чтобы схема существовала в одном экземпляре.
+SQL первой версии схемы заморожен в migrations/sql/0001_initial.sql: миграция не должна меняться
+после того, как её применили. Актуальная полная схема для чтения — db/schema.sql, её совпадение
+с результатом всех миграций проверяет тест test_schema_sql_matches_migrations.
 
 Revision ID: 0001
 Revises:
@@ -17,7 +18,7 @@ down_revision = None
 branch_labels = None
 depends_on = None
 
-SCHEMA = Path(__file__).resolve().parents[3] / "db" / "schema.sql"
+SCHEMA = Path(__file__).resolve().parents[1] / "sql" / "0001_initial.sql"
 
 TABLES = [
     "subscriptions",

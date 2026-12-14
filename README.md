@@ -50,7 +50,7 @@ backend/
     repo/          запросы к базе: цели, стратегии, профиль (SQL, схема — db/schema.sql)
     schemas/       формат запросов и ответов API, схемы ответов ИИ (Pydantic)
     api/           эндпоинты: auth, goals, plan, profile, interview, chat, game
-    services/      логика: планировщик, опыт и достижения, детекторы «!»
+    services/      логика: планировщик по дням (опыт, достижения и детекторы «!» — задача #9)
     ai/            клиент Claude API, 6 промптов агентов, разбор и проверка JSON
   migrations/      миграции Alembic
   tests/           unit и integration
