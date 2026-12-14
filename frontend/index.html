@@ -68,7 +68,25 @@ main{display:flex;flex-direction:column;gap:32px}
 .fld textarea,.fld input,.fld select{width:100%;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--bg);font-size:16px}
 .fld textarea{min-height:110px;resize:vertical;font-size:18px}
 .exs{display:flex;flex-wrap:wrap;gap:8px;margin:-6px 0 20px}.exs button{border:1px dashed var(--line);background:none;border-radius:99px;padding:6px 12px;font-size:14px;color:var(--mute)}.exs button:hover{color:var(--acc);border-color:var(--acc)}
-.row3{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px}
+.row3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:16px 24px}
+.qty{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:12px;padding:5px;background:var(--bg);transition:border-color .2s,box-shadow .2s}
+.qty:focus-within{border-color:var(--acc);box-shadow:0 0 0 3px var(--accs)}
+.qty.bad{border-color:var(--r);box-shadow:0 0 0 3px color-mix(in srgb,var(--r) 18%,transparent)}
+.qb{flex:none;width:38px;height:38px;border:0;border-radius:9px;background:var(--soft);font-size:20px;line-height:1;color:var(--mute);transition:background .15s,color .15s,transform .1s}
+.qb:hover{color:var(--acc);background:var(--accs)}.qb:active{transform:scale(.92)}
+.fld .qty .qn{flex:1;width:0;min-width:56px;border:0;padding:6px 4px;text-align:center;font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;background:none;outline:none}
+.qn.tick{animation:qtick .32s ease}
+@keyframes qtick{0%{transform:translateY(-5px);opacity:.35}100%{transform:none;opacity:1}}
+.qu{position:relative;flex:none;display:flex;background:var(--soft);border-radius:9px;padding:3px}
+.qu i{position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:7px;background:var(--bg);box-shadow:0 1px 3px rgb(0 0 0/.12);transition:transform .28s cubic-bezier(.3,.7,.2,1)}
+.qu[data-i="1"] i{transform:translateX(100%)}
+.qu button{position:relative;z-index:1;border:0;background:none;width:46px;height:32px;border-radius:7px;font-size:14px;font-weight:500;color:var(--mute);transition:color .2s}
+.qu button[aria-checked=true]{color:var(--ink)}
+.qc{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.qc button{border:1px solid var(--line);background:none;border-radius:99px;padding:4px 11px;font-size:13px;color:var(--mute);transition:all .18s}
+.qc button:hover{color:var(--acc);border-color:var(--acc)}
+.qc button.on{background:var(--accs);border-color:transparent;color:var(--acc)}
+.qh{font-size:13.5px;color:var(--mute);margin-top:8px;min-height:21px;transition:color .2s}.qh.bad{color:var(--r)}
 .lv{display:flex;flex-wrap:wrap;gap:8px}.lv label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:44px;font-size:15px}.lv label:has(input:checked){border-color:var(--acc);background:var(--accs)}
 .acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px}
 #gStatus{color:var(--mute);font-size:15px;margin-top:12px;min-height:24px}
@@ -80,8 +98,28 @@ main{display:flex;flex-direction:column;gap:32px}
     <label class="fld"><span>Цель</span><textarea id="gGoal" maxlength="400" placeholder="Например: выучить английский до уровня B2 к лету"></textarea></label>
     <div class="exs"><button type="button" data-act="ex">Сдать сессию без долгов</button><button type="button" data-act="ex">Найти первых 5 клиентов для своего ИИ-агентства</button><button type="button" data-act="ex">Пробежать полумарафон</button><button type="button" data-act="ex">Сделать и запустить мобильное приложение</button></div>
     <div class="row3">
-      <label class="fld"><span>Срок</span><select id="gWeeks"><option value="2">2 недели</option><option value="4">1 месяц</option><option value="8">2 месяца</option><option value="12" selected>3 месяца</option><option value="16">4 месяца</option><option value="24">полгода</option><option value="52">год</option></select></label>
-      <label class="fld"><span>Время в день</span><select id="gHours"><option value="0.5">30 минут</option><option value="1" selected>1 час</option><option value="1.5">1,5 часа</option><option value="2">2 часа</option><option value="3">3 часа</option><option value="4">4 часа</option></select></label>
+      <div class="fld"><span id="lWeeks">Срок</span>
+        <div class="qty" data-q="weeks" role="group" aria-labelledby="lWeeks">
+          <button type="button" class="qb" data-qs="-1" aria-label="Меньше">−</button>
+          <input class="qn" inputmode="decimal" autocomplete="off" value="3" aria-label="Срок: число или, например, «10 недель»">
+          <button type="button" class="qb" data-qs="1" aria-label="Больше">+</button>
+          <div class="qu" role="radiogroup" aria-label="Единица срока"><i></i><button type="button" role="radio" data-u="w">нед</button><button type="button" role="radio" data-u="m">мес</button></div>
+        </div>
+        <div class="qc"><button type="button" data-qv="2" data-u="w">2 нед</button><button type="button" data-qv="1" data-u="m">1 мес</button><button type="button" data-qv="3" data-u="m">3 мес</button><button type="button" data-qv="6" data-u="m">полгода</button><button type="button" data-qv="12" data-u="m">год</button></div>
+        <p class="qh" aria-live="polite"></p>
+        <input type="hidden" id="gWeeks" value="13">
+      </div>
+      <div class="fld"><span id="lHours">Время в день</span>
+        <div class="qty" data-q="hours" role="group" aria-labelledby="lHours">
+          <button type="button" class="qb" data-qs="-1" aria-label="Меньше">−</button>
+          <input class="qn" inputmode="decimal" autocomplete="off" value="1" aria-label="Время в день: число или, например, «45 минут»">
+          <button type="button" class="qb" data-qs="1" aria-label="Больше">+</button>
+          <div class="qu" role="radiogroup" aria-label="Единица времени"><i></i><button type="button" role="radio" data-u="min">мин</button><button type="button" role="radio" data-u="h">ч</button></div>
+        </div>
+        <div class="qc"><button type="button" data-qv="30" data-u="min">30 мин</button><button type="button" data-qv="1" data-u="h">1 ч</button><button type="button" data-qv="1.5" data-u="h">1,5 ч</button><button type="button" data-qv="2" data-u="h">2 ч</button><button type="button" data-qv="3" data-u="h">3 ч</button></div>
+        <p class="qh" aria-live="polite"></p>
+        <input type="hidden" id="gHours" value="1">
+      </div>
     </div>
     <div class="fld"><span>Ваш уровень в этом сейчас</span><div class="lv"><label><input type="radio" name="lvl" value="Новичок" checked>Новичок</label><label><input type="radio" name="lvl" value="Есть немного опыта">Есть немного опыта</label><label><input type="radio" name="lvl" value="Уверенный">Уверенный</label></div></div>
     <label class="fld"><span>Что вам обычно даётся тяжело? <small style="color:var(--mute);font-weight:400">необязательно</small></span><input id="gHard" maxlength="200" placeholder="Например: звонить людям, писать тексты, вставать рано"></label>
@@ -752,6 +790,83 @@ let tt;function toast(m){const el=$('#toast');el.textContent=m;el.classList.add(
 const setBusy=b=>{S.busy=b;render()};
 const gStatus=m=>{$('#gStatus').textContent=m};
 
+/* ---------- поля «Срок» и «Время в день»: своё значение, единицы, подсказки ---------- */
+const QCFG={
+  weeks:{units:{w:{min:1,max:104,step:1,lbl:'нед',word:/^(н|нед|недел[ьяиюе]*|w)/i},m:{min:1,max:24,step:1,lbl:'мес',word:/^(м|мес|месяц[аеов]*|m)/i}},def:'m',
+    toBase:(v,u)=>u==='m'?Math.max(1,Math.round(v*52/12)):Math.round(v),
+    hint:w=>{const end=addD(new Date(),w*7);return `${w} ${plur(w,'неделя','недели','недель')} · финиш ≈ ${fmtL.format(end)}`}},
+  hours:{units:{min:{min:15,max:720,step:15,snap:5,lbl:'мин',word:/^(м|мин|минут[аы]*|min)/i},h:{min:0.25,max:12,step:0.5,snap:0.25,lbl:'ч',word:/^(ч|час[аов]*|h)/i}},def:'h',
+    toBase:(v,u)=>u==='min'?Math.round(v/60*100)/100:v,
+    hint:h=>{const wk=h*7;return `≈ ${hrs(Math.round(wk*10)/10)} ч в неделю, если заниматься каждый день`}}
+};
+function plur(n,a,b,c){n=Math.abs(Math.round(n))%100;const d=n%10;return n>10&&n<20?c:d===1?a:d>=2&&d<=4?b:c}
+function qParse(kind,raw){
+  // понимает «3», «2,5», «10 недель», «3 мес», «год», «2 года», «полгода», «45 минут», «1.5 ч»
+  const cfg=QCFG[kind],t=String(raw).trim().toLowerCase().replace(',','.');
+  const m=t.match(/^(\d+(?:\.\d+)?)?\s*([a-zа-яё]*)/i);if(!m||(!m[1]&&!m[2]))return null;
+  let v=m[1]!==undefined?parseFloat(m[1]):null,u=null;const w=m[2]||'';
+  if(kind==='weeks'&&/^(год|года|лет)/.test(w)){return{v:(v??1)*12,u:'m'}}
+  if(kind==='weeks'&&/^полгод/.test(w)){return{v:6,u:'m'}}
+  if(w)for(const [k,c] of Object.entries(cfg.units))if(c.word.test(w)){u=k;break}
+  if(v===null)return u?{v:null,u}:null;
+  if(!isFinite(v))return null;
+  return{v,u};
+}
+function qResolve(box,r){
+  // «1,5» в минутах — это явно часы; «30» в месяцах — скорее недели
+  const cfg=QCFG[box.dataset.q],cur=box.dataset.u;
+  if(r.v===null){const base=+$(box.dataset.q==='weeks'?'#gWeeks':'#gHours').value;
+    const v=r.u==='min'?base*60:r.u==='m'?Math.max(1,Math.round(base*12/52)):base;return{v,u:r.u}}
+  if(r.u)return r;
+  const c=cfg.units[cur];if(r.v>=c.min&&r.v<=c.max)return{v:r.v,u:cur};
+  for(const [k,o] of Object.entries(cfg.units))if(k!==cur&&r.v>=o.min&&r.v<=o.max)return{v:r.v,u:k};
+  return{v:r.v,u:cur};
+}
+function qConvert(box,v,from,to){
+  if(from===to)return v;const kind=box.dataset.q,base=QCFG[kind].toBase(v,from);
+  return kind==='weeks'?(to==='m'?Math.max(1,Math.round(base*12/52)):base):(to==='min'?base*60:base);
+}
+function qSet(box,v,u,anim){
+  const kind=box.dataset.q,cfg=QCFG[kind];u=u||box.dataset.u||cfg.def;const c=cfg.units[u];
+  const inp=box.querySelector('.qn'),fld=box.closest('.fld'),hint=fld.querySelector('.qh');
+  let bad='';const f=x=>String(x).replace('.',',')+' '+c.lbl;
+  if(v<c.min){bad=`Минимум — ${f(c.min)}`;v=c.min}
+  if(v>c.max){bad=`Максимум — ${f(c.max)}`;v=c.max}
+  if(c.snap)v=Math.round(v/c.snap)*c.snap;
+  v=Math.round(v*100)/100;
+  box.dataset.u=u;
+  const qu=box.querySelector('.qu'),keys=Object.keys(cfg.units);qu.dataset.i=keys.indexOf(u);
+  qu.querySelectorAll('button').forEach(b=>b.setAttribute('aria-checked',b.dataset.u===u?'true':'false'));
+  const txt=String(v).replace('.',',');
+  if(inp.value!==txt){inp.value=txt;if(anim){inp.classList.remove('tick');void inp.offsetWidth;inp.classList.add('tick')}}
+  const base=cfg.toBase(v,u);
+  $(kind==='weeks'?'#gWeeks':'#gHours').value=base;
+  fld.querySelectorAll('.qc button').forEach(b=>b.classList.toggle('on',+b.dataset.qv===v&&b.dataset.u===u));
+  box.classList.toggle('bad',!!bad);hint.classList.toggle('bad',!!bad);
+  hint.textContent=bad?bad+' — поправил':cfg.hint(base);
+  if(bad)setTimeout(()=>{box.classList.remove('bad');hint.classList.remove('bad');hint.textContent=cfg.hint(base)},1600);
+  return base;
+}
+function qValue(box){return parseFloat(box.querySelector('.qn').value.replace(',','.'))}
+function initQty(){
+  document.querySelectorAll('.qty').forEach(box=>{
+    const kind=box.dataset.q,cfg=QCFG[kind],inp=box.querySelector('.qn');
+    qSet(box,qValue(box),cfg.def,false);
+    inp.addEventListener('input',()=>{const r0=qParse(kind,inp.value);if(!r0||r0.v===null)return;const r=qResolve(box,r0),c=cfg.units[r.u];
+      if(r.v>=c.min&&r.v<=c.max){const base=cfg.toBase(r.v,r.u);$(kind==='weeks'?'#gWeeks':'#gHours').value=base;box.closest('.fld').querySelector('.qh').textContent=cfg.hint(base)}});
+    inp.addEventListener('blur',()=>{const r0=qParse(kind,inp.value);if(!r0){qSet(box,cfg.units[box.dataset.u].min,box.dataset.u,true);return}const r=qResolve(box,r0);qSet(box,r.v,r.u,r.u!==box.dataset.u||String(r.v).replace('.',',')!==inp.value)});
+    inp.addEventListener('keydown',e=>{
+      if(e.key==='Enter'){e.preventDefault();inp.blur()}
+      if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();const st=cfg.units[box.dataset.u].step;qSet(box,(qValue(box)||0)+(e.key==='ArrowUp'?st:-st),null,true)}});
+    box.querySelectorAll('.qb').forEach(b=>b.addEventListener('click',()=>{const st=cfg.units[box.dataset.u].step;qSet(box,(qValue(box)||0)+st*+b.dataset.qs,null,true)}));
+    box.querySelectorAll('.qu button').forEach(b=>b.addEventListener('click',()=>{
+      const from=box.dataset.u,to=b.dataset.u;if(from===to)return;
+      // переводим значение в новую единицу, чтобы срок или время не менялись
+      qSet(box,qConvert(box,qValue(box)||cfg.units[from].min,from,to),to,true)}));
+    box.closest('.fld').querySelectorAll('.qc button').forEach(b=>b.addEventListener('click',()=>qSet(box,+b.dataset.qv,b.dataset.u,true)));
+  });
+}
+
 /* ---------- действия ---------- */
 async function newGoal(e){
   e.preventDefault();
@@ -1028,7 +1143,7 @@ S.game=emptyGame();try{const gm=JSON.parse(localStorage.getItem(LS+'.game')||'nu
 if(!S.plans.some(p=>p.demo))S.plans.push(makeDemo());
 else{const i=S.plans.findIndex(p=>p.demo);const d=S.plans[i];if(d.created!==key(addD(day0(new Date()),-3))&&!d.touched)S.plans[i]=makeDemo()}
 if(!plan())S.cur=(S.plans.find(p=>!p.demo)||S.plans[0]).id;
-render();renderPill();
+initQty();render();renderPill();
 setTimeout(()=>evaluate(plan()),900);
 initCloud();
 }
