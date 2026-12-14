@@ -7,9 +7,7 @@ from uuid import UUID
 from sqlalchemy import Connection, text
 
 from app.ai.schemas import DecomposerOut, PlannerOut
-
-XP = {"easy": 10, "mid": 20, "hard": 40}
-TRAINS_BONUS = 15
+from app.services.game import TRAINS_BONUS, XP
 
 TASK_COLS = """t.id, t.stage_id, t.parent_id, t.position, t.title, t.minutes, t.impact, t.impact_why,
     t.difficulty::text AS difficulty, t.my_difficulty::text AS my_difficulty, t.priority, t.why,
