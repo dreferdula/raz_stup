@@ -92,10 +92,7 @@ def test_task_minutes_limit(migrated):
         ).scalar()
     with pytest.raises(IntegrityError), migrated.begin() as c:
         c.execute(
-            text(
-                "INSERT INTO tasks(stage_id, position, title, minutes, impact) "
-                "VALUES (:s, 1, 'Задача', 600, 5)"
-            ),
+            text("INSERT INTO tasks(stage_id, position, title, minutes, impact) VALUES (:s, 1, 'Задача', 600, 5)"),
             {"s": sid},
         )
 
@@ -108,10 +105,7 @@ def test_deleting_user_removes_everything(migrated):
             {"g": gid},
         ).scalar()
         c.execute(
-            text(
-                "INSERT INTO tasks(stage_id, position, title, minutes, impact) "
-                "VALUES (:s, 1, 'Задача', 30, 5)"
-            ),
+            text("INSERT INTO tasks(stage_id, position, title, minutes, impact) VALUES (:s, 1, 'Задача', 30, 5)"),
             {"s": sid},
         )
         c.execute(text("DELETE FROM users"))

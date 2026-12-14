@@ -24,9 +24,7 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(AIUnavailable)
     def ai_unavailable(_: Request, exc: AIUnavailable) -> JSONResponse:
-        return JSONResponse(
-            status_code=503, content={"detail": "ИИ временно недоступен, попробуйте через минуту"}
-        )
+        return JSONResponse(status_code=503, content={"detail": "ИИ временно недоступен, попробуйте через минуту"})
 
     @app.exception_handler(AIBadOutput)
     def ai_bad_output(_: Request, exc: AIBadOutput) -> JSONResponse:
