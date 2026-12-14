@@ -342,6 +342,12 @@ aside{position:sticky;top:90px;align-self:start;max-height:calc(100vh - 110px);d
 .mmh .mhb{border:1px solid var(--line);border-top:3px solid var(--c);border-radius:10px;padding:8px 10px;font-size:13.5px}
 .mmh .mhb b{display:block;margin-bottom:4px}.mmh .mhb span{display:block;color:var(--mute)}
 /* видеогайд */
+#login{position:fixed;inset:0;z-index:30;background:var(--bg);display:grid;place-items:center;padding:24px}
+#login[hidden]{display:none}body.locked{overflow:hidden}
+.lgn{width:min(400px,100%);display:grid;gap:14px}.lgn .brand{margin:0 0 18px;pointer-events:none}
+.lgn h1{font-family:var(--serif);font-size:34px}.lgs{color:var(--mute);margin-top:-6px}
+.lgm{min-height:44px;color:var(--mute);font-size:14.5px}.lgm.ok{color:var(--g)}
+#logoutBtn{margin-top:24px}
 #guide{position:fixed;inset:0;z-index:20;background:rgb(8 9 20/.62);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:16px}
 #guide.on{display:flex}
 .gd{width:min(720px,100%);background:var(--bg);border-radius:20px;overflow:hidden;box-shadow:0 24px 80px rgb(0 0 0/.35);display:flex;flex-direction:column;max-height:calc(100vh - 32px)}
@@ -509,7 +515,7 @@ function schedule(p){
 }
 
 /* ---------- промпты (тексты приведены в отчёте) ---------- */
-const P={
+/*<proto>*/const P={
 strategies:(goal,c)=>`Ты — опытный стратег и коуч по достижению целей. Ты применяешь проверенные методики планирования: SMART-цели, обратное планирование от результата, OKR, принцип Парето 80/20, иерархическую декомпозицию работ (WBS), итеративный подход «минимальная версия → улучшение», метод «следующего конкретного действия» (GTD).
 
 Задача: человек дал большую цель. Предложи 3–4 ПРИНЦИПИАЛЬНО РАЗНЫЕ стратегии её достижения — разные подходы, а не одну стратегию разными словами. Например: быстрый старт с минимальной версией / основательная подготовка / опора на других людей / упор на один главный канал.
@@ -651,7 +657,7 @@ ${p.chat.slice(-7,-1).map(m=>(m.r==='u'?'Человек: ':'Ты: ')+m.x).join('
 5. Объясняй простыми словами, без терминов.
 
 Ответь ТОЛЬКО JSON, без текста до и после: {"reply":"ответ человеку, до 3 предложений","ops":[...]}`
-};
+};/*</proto>*/
 function compact(p){return{goal:p.goal,stages:(p.stages||[]).map(s=>({id:s.id,title:s.title,tasks:s.tasks.map(t=>({id:t.id,title:t.title,min:t.minutes,repeat:t.repeat||undefined,impact:t.impact,diff:diffOf(t),prio:t.priority,done:t.repeat?`${t.doneCount}/${t.repeat}`:isDone(t),sub:t.sub&&t.sub.length?t.sub.map(u=>({id:u.id,title:u.title,min:u.minutes,diff:diffOf(u),done:!!u.isDone})):undefined}))}))}}
 
 /* ---------- обращение к ИИ ---------- */
@@ -781,7 +787,7 @@ function makeDemo(){
 }
 
 /* ---------- отрисовка ---------- */
-function renderPill(){const el=$('#aiPill');el.className='pill '+(S.ai==='on'?'on':S.ai==='off'?'off':'');el.textContent=S.ai==='on'?'ИИ подключён':S.ai==='off'?'Пример без ИИ':'ИИ подключается…'}
+function renderPill(){const el=$('#aiPill');if(S.ai==='server'){const m=SRV.me;el.className='pill on';el.textContent=m?`ИИ: осталось ${Math.max(0,m.ai_limit-m.ai_requests_today)} на сегодня`:'Сервер «Ступеней»';return}el.className='pill '+(S.ai==='on'?'on':S.ai==='off'?'off':'');el.textContent=S.ai==='on'?'ИИ подключён':S.ai==='off'?'Пример без ИИ':'ИИ подключается…'}
 function renderSel(){const el=$('#planSel');el.innerHTML=S.plans.map(p=>`<option value="${esc(p.id)}"${p.id===S.cur?' selected':''}>${esc((p.demo?'Пример: ':'')+p.goal.slice(0,48))}</option>`).join('')}
 function stratCard(p,s,i){
   const on=p.chosen===s.id;
@@ -950,6 +956,7 @@ function qSet(box,v,u,anim){
   if(bad)setTimeout(()=>{box.classList.remove('bad');hint.classList.remove('bad');hint.textContent=cfg.hint(base)},1600);
   return base;
 }
+function qReset(){document.querySelectorAll('.qty').forEach(b=>qSet(b,b.dataset.q==='weeks'?3:1,QCFG[b.dataset.q].def,false))}
 function qValue(box){return parseFloat(box.querySelector('.qn').value.replace(',','.'))}
 function initQty(){
   document.querySelectorAll('.qty').forEach(box=>{
@@ -1073,6 +1080,205 @@ function gGo(d){const n=G.t.sub.length;G.i=Math.max(0,Math.min(n,G.i+d));gRender
 function gToggle(){if(G.i>=G.t.sub.length){G.i=0;G.playing=true}else G.playing=!G.playing;gRender(true)}
 $('#guide').addEventListener('click',e=>{if(e.target.id==='guide')closeGuide()});
 
+/* ---------- серверный режим ----------
+   Если страницу отдаёт сервер «Ступеней» (есть /health), интерфейс работает через его API:
+   ИИ, промпты, хранение, планировщик отметок и игра живут на сервере. На claude.ai этот блок
+   не включается, и прототип работает как раньше. Демо-план всегда остаётся локальным. */
+const SRV={
+  on:false,me:null,iids:{},loading:false,
+  async detect(){if(location.protocol==='file:'||(window.claude&&typeof window.claude.use==='function'))return false;try{const r=await fetch('/health',{cache:'no-store',credentials:'same-origin'});if(!r.ok)return false;const j=await r.json();return!!(j&&j.status==='ok'&&j.version)}catch{return false}},
+  async api(method,path,body){
+    const r=await fetch(path,{method,credentials:'same-origin',headers:body!==undefined?{'Content-Type':'application/json'}:{},body:body!==undefined?JSON.stringify(body):undefined});
+    let data=null;if(r.status!==204){try{data=await r.json()}catch{}}
+    if(r.status===401&&!path.startsWith('/api/auth/request')){SRV.showLogin();throw Object.assign(new Error('auth'),{code:'auth'})}
+    if(!r.ok)throw Object.assign(new Error('http'),{code:'http',status:r.status,detail:data&&typeof data.detail==='string'?data.detail:''});
+    return data;
+  },
+  /* --- перевод ответов сервера в объекты прототипа --- */
+  task(t){return{id:t.id,title:t.title,minutes:t.minutes,impact:t.impact,impactWhy:t.impact_why,difficulty:t.difficulty,my:t.my_difficulty||undefined,
+    priority:t.priority,why:t.why,done:t.done_criteria,personal:t.personal,trains:t.trains,uses:t.uses,repeat:t.repeat,gap:t.gap,
+    doneCount:t.repeat?t.done_count:0,isDone:t.repeat?false:t.is_done,doneAt:t.done_on||null,atomic:t.atomic,tip:t.tip,
+    ifThen:t.if_then,icon:t.icon||undefined,say:t.say,br:(t.branches||[]).map(b=>({label:b.label,to:b.to})),
+    fmt:t.step_format||undefined,fmtWhy:t.step_format_why,map:t.mind_map||null,sub:(t.sub||[]).length?t.sub.map(u=>SRV.task(u)):undefined}},
+  goal(g,pl,ch){
+    const p={id:g.id,goal:g.title,ctx:{weeks:g.weeks,hours:g.hours_per_day,level:g.level,hard:g.hard_text},created:g.created_at.slice(0,10),
+      off:g.days_off,warning:g.warning,chosen:g.chosen_strategy_id||undefined,summary:g.plan_summary,seq:0,server:true,
+      strategies:(g.strategies||[]).map(s=>({id:s.id,name:s.name,idea:s.idea,stages:s.stages,weeks:s.weeks,load:s.load,score:s.score,fit:s.fit,risk:s.risk,why:s.why,personal:s.personal})),
+      chat:(ch||[]).map(m=>({r:m.role==='user'?'u':'a',x:m.text,n:m.ops_applied||undefined}))};
+    if(pl&&pl.stages.length)p.stages=pl.stages.map(s=>({id:s.id,title:s.title,goal:s.result,tasks:s.tasks.map(t=>SRV.task(t))}));
+    return p;
+  },
+  profile(pr,iv){
+    const out={...emptyProfile(),summary:pr.summary,about:pr.about,upd:1};SRV.iids={};
+    for(const it of pr.items){(out[it.kind]=out[it.kind]||[]).push(it.text);(SRV.iids[it.kind]=SRV.iids[it.kind]||[]).push(it.id)}
+    const ans=iv.questions.map(q=>({a:q.answer||'',fu:q.followup_q||'',fa:q.followup_a||'',checked:q.followup_q!==null}));
+    const old=S.profile&&S.profile.iv;const first=ans.findIndex(x=>!x.a.trim());
+    out.iv={i:old&&old.i!==undefined&&S.ivOpen?old.i:(first<0?0:first),ans};
+    return out;
+  },
+  game(g){return{xp:g.xp,ach:Object.fromEntries([...g.achievements.filter(a=>a.earned_on),...g.special].map(a=>[a.code,a.earned_on])),seen:{},upd:1}},
+  pops(events){const ACT={split_task:'popSplit',open_task:'popOpen',add_weakness:'popProfile',move_to_strengths:'popMove',show_today:'popDays'};
+    for(const e of events||[])queuePop({kind:e.kind==='level'?'lvl':e.kind,title:e.title,text:e.text,xp:e.xp||0,acts:(e.actions||[]).length?e.actions.map(a=>[ACT[a.act]||'popClose',a.label,a.value]):undefined})},
+  /* --- загрузка --- */
+  async init(){
+    SRV.on=S.server=true;S.ai='server';S.sample=null;renderPill();
+    document.querySelectorAll('[data-act="exProfile"]').forEach(b=>b.hidden=true);
+    const q=new URLSearchParams(location.search);
+    if(q.get('login')==='expired'){history.replaceState(null,'',location.pathname);SRV.showLogin('Ссылка устарела или уже использована. Запросите новую — это быстро.');return}
+    try{SRV.me=await SRV.api('GET','/api/auth/me')}catch{return}
+    SRV.hideLogin();renderPill();SRV.addLogout();
+    await SRV.reloadAll();
+  },
+  async reloadAll(keep){
+    const [goals,pr,iv,g]=await Promise.all([SRV.api('GET','/api/goals'),SRV.api('GET','/api/profile'),SRV.api('GET','/api/interview'),SRV.api('GET','/api/game')]);
+    S.profile=SRV.profile(pr,iv);S.game=SRV.game(g);
+    const demo=S.plans.filter(p=>p.demo);
+    const light=goals.map(x=>SRV.goal(x));
+    let cur=keep||S.cur;if(!light.some(x=>x.id===cur)){let saved='';try{saved=localStorage.getItem(LS+'.srvcur')||''}catch{}cur=light.some(x=>x.id===saved)?saved:(light[0]&&light[0].id)}
+    S.plans=[...light,...demo];
+    if(cur){S.cur=cur;await SRV.load(cur,true)}else{S.cur=demo[0]&&demo[0].id;S.composing=true}
+    render();
+  },
+  async load(id,check){
+    const [g,pl,ch]=await Promise.all([SRV.api('GET',`/api/goals/${id}`),SRV.api('GET',`/api/goals/${id}/plan`),SRV.api('GET',`/api/goals/${id}/chat`)]);
+    const p=SRV.goal(g,pl,ch.messages);const i=S.plans.findIndex(x=>x.id===id);if(i<0)S.plans.unshift(p);else S.plans[i]=p;
+    try{localStorage.setItem(LS+'.srvcur',id)}catch{}
+    if(check&&p.stages){SRV.api('GET',`/api/goals/${id}/schedule`).catch(()=>{});
+      SRV.api('POST',`/api/goals/${id}/check`).then(r=>{S.game.xp=r.xp;SRV.pops(r.events);renderLayout()}).catch(()=>{})}
+    return p;
+  },
+  async refreshMe(){try{SRV.me=await SRV.api('GET','/api/auth/me');renderPill()}catch{}},
+  async refreshGame(){try{S.game=SRV.game(await SRV.api('GET','/api/game'))}catch{}},
+  async refreshProfile(){const [pr,iv]=await Promise.all([SRV.api('GET','/api/profile'),SRV.api('GET','/api/interview')]);S.profile=SRV.profile(pr,iv)},
+  fail(e,where){const t=e&&e.code==='auth'?'':e&&e.detail?e.detail:e&&e.code==='http'?'Сервер не смог выполнить действие. Попробуйте ещё раз.':'Нет связи с сервером. Проверьте интернет.';if(t){where?where(t):toast(t)}},
+  /* --- действия --- */
+  async newGoal(e){
+    e.preventDefault();if(S.busy)return;
+    const goal=str($('#gGoal').value,400);if(goal.length<8){gStatus('Опишите цель чуть подробнее — хотя бы одним предложением.');return}
+    const lv=document.querySelector('[name=lvl]:checked');
+    const body={title:goal,weeks:+$('#gWeeks').value,hours_per_day:+$('#gHours').value,level:lv?lv.value:'Новичок',hard_text:str($('#gHard').value,200)};
+    $('#gGo').disabled=true;S.busy='strat';gStatus('Анализирую цель и подбираю стратегии…');
+    try{const g=await SRV.api('POST','/api/goals',body);
+      try{await SRV.api('POST',`/api/goals/${g.id}/strategies`)}catch(err){S.plans.unshift(SRV.goal(g));S.cur=g.id;throw err}
+      S.cur=g.id;await SRV.load(g.id);S.composing=false;SRV.refreshMe();S.err='';S.open={};$('#goalForm').reset();qReset();gStatus('');window.scrollTo(0,0)}
+    catch(err){SRV.fail(err,gStatus)}
+    finally{S.busy=null;$('#gGo').disabled=false;render()}
+  },
+  async buildPlan(sid){
+    const p=plan();if(!p||p.demo)return;S.pending=sid;S.err='';setBusy('plan');
+    try{await SRV.api('POST',`/api/goals/${p.id}/choose`,{strategy_id:sid,confirm:true});
+      if(!(await SRV.api('GET',`/api/goals/${p.id}/plan`)).stages.length)await SRV.api('POST',`/api/goals/${p.id}/plan`);
+      await SRV.load(p.id,true);S.open={};SRV.refreshMe()}
+    catch(e){S.err=e.detail||'Не получилось построить план. Попробуйте ещё раз.'}
+    finally{S.busy=null;S.pending=null;render()}
+  },
+  async splitTask(id){
+    const p=plan();if(!p||p.demo)return;setBusy('split:'+id);
+    try{await SRV.api('POST',`/api/tasks/${id}/split`);await SRV.load(p.id);SRV.refreshMe()}catch(e){SRV.fail(e)}
+    finally{S.busy=null;render()}
+  },
+  async tick(id,k){
+    const p=plan(),f=findT(p,id);if(!f||S.busy)return;const t=f.t;
+    let n;if(t.repeat){const c=t.doneCount||0;const want=k===undefined?(c>=t.repeat?t.repeat-1:c+1):(k<c?k:k+1);n=Math.max(0,Math.min(t.repeat,want))-c}else n=t.isDone?-1:1;
+    // мгновенный отклик, потом сверка с сервером
+    if(t.repeat)t.doneCount+=n;else{t.isDone=n>0;t.doneAt=n>0?key(new Date()):null}render();
+    try{for(let i=0;i<Math.abs(n);i++){const r=await SRV.api(n>0?'POST':'DELETE',`/api/tasks/${id}/done`);
+        if(r.game){S.game.xp=r.game.xp;SRV.pops(r.game.events)}else S.game.xp=Math.max(0,S.game.xp+r.xp)}
+      await SRV.load(p.id);await SRV.refreshGame()}
+    catch(e){SRV.fail(e);await SRV.load(p.id).catch(()=>{})}
+    render();
+  },
+  async sendChat(e){
+    if(e)e.preventDefault();const p=plan(),inp=$('#chatIn'),msg=str(inp.value,600);if(!msg||!p||S.busy)return;
+    if(p.demo){return SRV.orig.sendChat(e)}
+    inp.value='';p.chat=p.chat||[];p.chat.push({r:'u',x:msg});setBusy('chat');
+    try{await SRV.api('POST',`/api/goals/${p.id}/chat`,{message:msg});await SRV.load(p.id);SRV.refreshMe()}
+    catch(err){p.chat.push({r:'a',x:err.detail||'Не получилось ответить. Попробуйте ещё раз.'})}
+    finally{S.busy=null;render()}
+  },
+  async parseProfile(){
+    const about=str($('#pAbout').value,4000);$('#pGo').disabled=true;S.busy='profile';pStatus('Собираю профиль из ваших ответов…');
+    try{await SRV.api('PUT','/api/profile/about',{about});await SRV.api('POST','/api/profile/build');await SRV.refreshProfile();SRV.refreshMe();pStatus('Готово. Проверьте пункты: лишнее уберите, недостающее добавьте.')}
+    catch(e){SRV.fail(e,pStatus)}
+    finally{S.busy=null;$('#pGo').disabled=false;render()}
+  },
+  async ivNext(){
+    const iv=S.profile.iv,i=iv.i,x=iv.ans[i]||(iv.ans[i]={a:'',fu:'',fa:''});
+    if(!String(x.a).trim()){ivSt('Напишите или надиктуйте ответ — или нажмите «Пропустить».');return}
+    S.busy='iv';$('#ivGo').disabled=true;ivSt('ИИ читает ответ…');
+    try{
+      if(x.fu&&String(x.fa||'').trim()&&x.checked){await SRV.api('PUT',`/api/interview/${i+1}/followup`,{answer:str(x.fa,1500)})}
+      else if(!x.checked||x.sent!==x.a){const r=await SRV.api('PUT',`/api/interview/${i+1}`,{answer:str(x.a,1500)});x.checked=true;x.sent=x.a;
+        if(!r.clear&&r.followup_q){x.fu=r.followup_q;S.busy=null;renderInterview();const fe=$('#ivF');if(fe)fe.focus();return}}
+    }catch(e){SRV.fail(e,ivSt);S.busy=null;$('#ivGo').disabled=false;return}
+    S.busy=null;
+    if(i<IQ.length-1){iv.i=i+1;renderInterview();const a=$('#ivA');if(a)a.focus()}
+    else{S.ivOpen=false;renderInterview();await SRV.parseProfile()}
+  },
+  async run(fn,msg){try{await fn();if(msg)toast(msg)}catch(e){SRV.fail(e)}render()},
+  /* перехват действий, которые в прототипе меняли данные прямо в браузере */
+  onClick(e){
+    if(!SRV.on)return;const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id,p=plan();
+    const planAct=['yes','diff','off'].includes(a);if(planAct&&(!p||p.demo))return;
+    const stop=()=>{e.preventDefault();e.stopImmediatePropagation()};
+    if(a==='yes'&&S.confirm&&S.confirm.type==='del'){stop();S.confirm=null;SRV.run(async()=>{await SRV.api('DELETE',`/api/goals/${p.id}`);S.cur=null;await SRV.reloadAll()},'Цель удалена')}
+    else if(a==='diff'){stop();const v=b.dataset.v;const f=findT(p,id);SRV.run(async()=>{await SRV.api('PATCH',`/api/tasks/${id}`,{my_difficulty:f&&f.t.my===v?null:v});await SRV.load(p.id)})}
+    else if(a==='off'){stop();const v=Number(b.dataset.v),o=new Set(p.off||[]);o.has(v)?o.delete(v):o.add(v);if(o.size>=7){toast('Нужен хотя бы один рабочий день');return}
+      p.off=[...o];render();SRV.run(async()=>{await SRV.api('PATCH',`/api/goals/${p.id}`,{days_off:[...o]});await SRV.load(p.id)})}
+    else if(a==='popProfile'){stop();nextPop();SRV.run(async()=>{await SRV.api('POST','/api/profile/items',{kind:'weaknesses',text:b.dataset.v,source:'detector'});await SRV.refreshProfile()},'Добавлено в профиль')}
+    else if(a==='popMove'){stop();nextPop();const v=b.dataset.v.toLowerCase();SRV.run(async()=>{
+      for(const k of ['weaknesses','hard'])(S.profile[k]||[]).forEach((x,i)=>{if(x.toLowerCase()===v)SRV.api('DELETE',`/api/profile/items/${SRV.iids[k][i]}`).catch(()=>{})});
+      await SRV.api('POST','/api/profile/items',{kind:'strengths',text:b.dataset.v});await SRV.refreshProfile()},'Перенесено в сильные стороны')}
+    else if(a==='pdel'){stop();const k=b.dataset.k,iid=(SRV.iids[k]||[])[Number(b.dataset.i)];if(iid)SRV.run(async()=>{await SRV.api('DELETE',`/api/profile/items/${iid}`);await SRV.refreshProfile()})}
+    else if(a==='ivReset'){stop();SRV.run(async()=>{await SRV.api('DELETE','/api/interview');S.ivOpen=false;await SRV.refreshProfile();renderInterview()})}
+    else if(a==='clearProfile'&&b.dataset.sure){stop();delete b.dataset.sure;b.textContent='Удалить профиль';SRV.run(async()=>{await SRV.api('DELETE','/api/profile');await SRV.refreshProfile();pStatus('Профиль удалён.')})}
+    else if(a==='logout'){stop();SRV.run(async()=>{await SRV.api('POST','/api/auth/logout');location.reload()})}
+  },
+  onChange(e){
+    if(!SRV.on)return;const t=e.target,p=plan();
+    if(t.id==='pSummary'){e.stopImmediatePropagation();SRV.run(async()=>{await SRV.api('PUT','/api/profile/about',{summary:str(t.value,300)});await SRV.refreshProfile()})}
+    else if(t.id==='planSel'){e.stopImmediatePropagation();const id=t.value;S.profView=false;S.confirm=null;S.err='';S.composing=false;S.open={};S.cur=id;
+      const q=S.plans.find(x=>x.id===id);if(q&&!q.demo)SRV.run(()=>SRV.load(id,true));else{lsSave();render()}}
+    else if(t.dataset.act==='hours'&&p&&!p.demo){e.stopImmediatePropagation();const h=Number(t.value);p.ctx.hours=h;render();SRV.run(async()=>{await SRV.api('PATCH',`/api/goals/${p.id}`,{hours_per_day:h});await SRV.load(p.id)})}
+  },
+  onSubmit(e){
+    if(!SRV.on)return;const fm=e.target.closest('.padd');if(!fm)return;e.preventDefault();e.stopImmediatePropagation();
+    const inp=fm.querySelector('input'),v=str(inp.value,80);if(!v)return;inp.value='';
+    SRV.run(async()=>{await SRV.api('POST','/api/profile/items',{kind:fm.dataset.k,text:v});await SRV.refreshProfile()});
+  },
+  /* --- вход --- */
+  showLogin(msg){
+    let el=$('#login');if(!el){el=document.createElement('div');el.id='login';document.body.appendChild(el)}
+    el.innerHTML=`<form class="lgn" id="loginForm"><div class="brand" aria-hidden="true">${document.querySelector('.brand svg').outerHTML}Ступени</div>
+      <h1>Вход</h1><p class="lgs">Пароль не нужен: пришлём на почту ссылку для входа.</p>
+      <label class="fld"><span>Почта</span><input type="email" id="lgEmail" required autocomplete="email" placeholder="you@example.com"></label>
+      <button class="btn pri" id="lgGo">Получить ссылку</button><p class="lgm" id="lgMsg" aria-live="polite">${msg?esc(msg):''}</p></form>`;
+    el.hidden=false;document.body.classList.add('locked');setTimeout(()=>{const i=$('#lgEmail');if(i)i.focus()},50);
+  },
+  hideLogin(){const el=$('#login');if(el)el.hidden=true;document.body.classList.remove('locked')},
+  async login(e){
+    e.preventDefault();const em=$('#lgEmail').value.trim(),btn=$('#lgGo'),m=$('#lgMsg');btn.disabled=true;m.textContent='Отправляю…';
+    try{const r=await SRV.api('POST','/api/auth/request',{email:em});m.textContent=r.detail;m.classList.add('ok')}
+    catch(err){m.classList.remove('ok');m.textContent=err.status===422?'Похоже, в адресе опечатка.':err.detail||'Не получилось отправить письмо. Попробуйте позже.'}
+    finally{btn.disabled=false}
+  },
+  addLogout(){const pv=$('#profileView');if(!pv||$('#logoutBtn'))return;const b=document.createElement('button');b.id='logoutBtn';b.className='btn sm';b.dataset.act='logout';
+    b.textContent=`Выйти (${SRV.me&&SRV.me.email||''})`;pv.appendChild(b)},
+};
+document.addEventListener('click',SRV.onClick,true);
+document.addEventListener('change',SRV.onChange,true);
+document.addEventListener('submit',e=>{if(e.target.id==='loginForm'){SRV.login(e);return}SRV.onSubmit(e)},true);
+SRV.orig={sendChat};
+async function boot(){
+  if(!(await SRV.detect())){initCloud();return}
+  // в серверном режиме ИИ, хранение и отметки идут через API
+  newGoal=SRV.newGoal;buildPlan=SRV.buildPlan;splitTask=SRV.splitTask;sendChat=SRV.sendChat;parseProfile=SRV.parseProfile;ivNext=SRV.ivNext;
+  const origTick=tick;tick=(id,k)=>{const p=plan();return p&&!p.demo?SRV.tick(id,k):origTick(id,k)};
+  const origEval=evaluate;evaluate=p=>{if(p&&p.demo)origEval(p)};
+  const origNote=notePlanned;notePlanned=(p,sc)=>{if(p&&p.demo)origNote(p,sc)};
+  await SRV.init();
+}
+
 /* ---------- действия ---------- */
 async function newGoal(e){
   e.preventDefault();
@@ -1089,7 +1295,7 @@ async function newGoal(e){
     p.strategies=(Array.isArray(r.strategies)?r.strategies:[]).slice(0,4).map(s=>({id:nid(p,'a'),name:str(s.name,60)||'Стратегия',idea:str(s.idea,400),stages:(Array.isArray(s.stages)?s.stages:[]).slice(0,6).map(x=>str(x,40)).filter(Boolean),weeks:clamp(s.weeks,1,104,ctx.weeks),load:clamp(s.load,1,3,2),score:clamp(s.score,1,10,5),fit:str(s.fit),risk:str(s.risk),why:str(s.why,500),personal:str(s.personal)}));
     if(p.strategies.length<2)throw new Error('few');
     S.plans.unshift(p);S.cur=p.id;S.composing=false;S.err='';S.open={};S.busy=null;
-    $('#goalForm').reset();gStatus('');window.scrollTo(0,0);save(p);
+    $('#goalForm').reset();qReset();gStatus('');window.scrollTo(0,0);save(p);
   }catch(err){gStatus(errText(err))}
   finally{S.busy=null;$('#gGo').disabled=false;render()}
 }
@@ -1354,12 +1560,12 @@ document.addEventListener('change',e=>{
   else if(e.target.id==='planSel'){S.profView=false;S.cur=e.target.value;setTimeout(()=>evaluate(plan()),300);S.open={};S.confirm=null;S.err='';S.composing=false;lsSave();render()}
   else if(e.target.dataset.act==='hours'){const p=plan();p.ctx.hours=Number(e.target.value);save(p)}
 });
-$('#goalForm').addEventListener('submit',newGoal);
+$('#goalForm').addEventListener('submit',e=>newGoal(e));
 document.addEventListener('input',e=>{const t=e.target,iv=S.profile.iv;if(t.id==='ivA'){const x=iv.ans[iv.i]||(iv.ans[iv.i]={a:'',fu:'',fa:''});x.a=t.value;x.checked=false;const cv=clarity(t.value),[cl,cc]=clarityLabel(cv),m=$('#ivM');if(m){m.style.width=cv+'%';m.style.background=cc}const q=$('#ivQl');if(q)q.textContent=t.value.trim()?cl:'Чем конкретнее, тем лучше'}else if(t.id==='ivF'){iv.ans[iv.i].fa=t.value}else if(t.id==='pAbout'){S.profile.about=t.value}else return;clearTimeout(S.pt);S.pt=setTimeout(()=>{saveProfile();renderLayout()},800)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#achModal').classList.remove('on')}});
 document.addEventListener('submit',e=>{const fm=e.target.closest('.padd');if(!fm)return;e.preventDefault();const inp=fm.querySelector('input'),v=str(inp.value,80);if(!v)return;S.profile[fm.dataset.k].push(v);saveProfile();render();const ni=document.querySelector(`.padd[data-k="${fm.dataset.k}"] input`);if(ni)ni.focus()});
 
-$('#chatForm').addEventListener('submit',sendChat);
+$('#chatForm').addEventListener('submit',e=>sendChat(e));
 $('#chatIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat()}});
 window.matchMedia('(max-width:999px)').addEventListener('change',renderLayout);
 
@@ -1372,7 +1578,7 @@ else{const i=S.plans.findIndex(p=>p.demo);const d=S.plans[i];if(d.created!==key(
 if(!plan())S.cur=(S.plans.find(p=>!p.demo)||S.plans[0]).id;
 initQty();render();renderPill();
 setTimeout(()=>evaluate(plan()),900);
-initCloud();
+boot();
 }
 </script>
 </body>

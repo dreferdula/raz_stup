@@ -78,6 +78,16 @@ class GoalOut(BaseModel):
     strategies: list[StrategyOut] = []
 
 
+class GoalPatch(BaseModel):
+    hours_per_day: float | None = Field(None, gt=0, le=12)
+    days_off: list[int] | None = None
+
+    @field_validator("days_off")
+    @classmethod
+    def _days(cls, v: list[int] | None) -> list[int] | None:
+        return None if v is None else GoalIn._days(v)
+
+
 class ChooseIn(BaseModel):
     strategy_id: UUID
     confirm: bool = Field(default=False, description="Подтвердить смену стратегии, если план уже построен")
@@ -148,6 +158,15 @@ def choose(goal_id: UUID, body: ChooseIn, user: User, eng: Eng) -> dict:
                 status.HTTP_409_CONFLICT, "План уже построен. Сменить стратегию? Текущий план будет удалён"
             )
         repo.choose_strategy(c, goal_id, body.strategy_id, drop_plan=plan_exists)
+    return _owned(eng, user, goal_id)
+
+
+@router.patch("/{goal_id}", response_model=GoalOut)
+def patch_goal(goal_id: UUID, body: GoalPatch, user: User, eng: Eng) -> dict:
+    """Изменить часы в день и выходные. План по дням пересчитается сам."""
+    _owned(eng, user, goal_id)
+    with eng.begin() as c:
+        repo.update_goal(c, goal_id, body.model_dump(exclude_none=True))
     return _owned(eng, user, goal_id)
 
 

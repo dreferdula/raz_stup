@@ -17,6 +17,7 @@ from app.ai.deps import get_ai_service
 from app.ai.service import AIService
 from app.api.deps import CurrentUser, current_user, engine, user_today
 from app.api.game import CheckOut, run_check
+from app.repo import chat as chat_repo
 from app.repo import game as game_repo
 from app.repo import goals as goals_repo
 from app.repo import plan as repo
@@ -269,6 +270,70 @@ def patch_task(task_id: UUID, body: TaskPatch, user: User, eng: Eng) -> dict:
     with eng.begin() as c:
         repo.set_my_difficulty(c, task_id, body.my_difficulty)
     return _task_out(eng, user, task_id)
+
+
+# --- чат с помощником ----------------------------------------------------------------------
+
+
+class ChatIn(BaseModel):
+    message: str = Field(min_length=1, max_length=600)
+
+
+class ChatMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    text: str
+    ops_applied: int
+
+
+class ChatOut(BaseModel):
+    messages: list[ChatMessage]
+    applied: int = 0
+    dropped: int = 0
+    plan: PlanOut | None = None
+
+
+@router.get("/api/goals/{goal_id}/chat", response_model=ChatOut)
+def get_chat(goal_id: UUID, user: User, eng: Eng) -> dict:
+    _goal(eng, user, goal_id)
+    with eng.connect() as c:
+        return {"messages": chat_repo.history(c, goal_id)}
+
+
+@router.post("/api/goals/{goal_id}/chat", response_model=ChatOut)
+def chat(goal_id: UUID, body: ChatIn, user: User, eng: Eng, ai: AI) -> dict:
+    """Помощник отвечает и меняет план операциями: сложность, приоритет, правка, добавление, удаление,
+    часы в день, выходные. Неверные операции отбрасываются."""
+    goal = _goal(eng, user, goal_id)
+    msg = body.message.strip()
+    with eng.connect() as c:
+        stages = repo.load_plan(c, goal_id)
+        hist = chat_repo.history(c, goal_id, 6)
+        profile = load_profile(c, user.id)
+    if not stages:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Сначала выберите стратегию — тогда появится план")
+    plan, alias = chat_repo.compact(goal, stages)
+    out = agents.assistant(
+        ai,
+        plan,
+        goal["hours_per_day"],
+        goal["days_off"],
+        [agents.ChatTurn(m["role"] == "user", m["text"]) for m in hist],
+        msg,
+        profile,
+        agents.Caller(user.id, user.tier),
+    )
+    with eng.begin() as c:
+        n = chat_repo.apply_ops(c, goal_id, out.ops, alias)
+        chat_repo.add_message(c, goal_id, "user", msg)
+        chat_repo.add_message(c, goal_id, "assistant", out.reply or "Готово.", n)
+    with eng.connect() as c:
+        messages = chat_repo.history(c, goal_id)
+    return {
+        "messages": messages,
+        "applied": n,
+        "dropped": out.dropped_ops,
+        "plan": _plan_out(eng, _goal(eng, user, goal_id)),
+    }
 
 
 # --- план по дням ----------------------------------------------------------------------------
