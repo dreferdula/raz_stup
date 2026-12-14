@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 
 from app.ai.llm import AIUnavailable
 from app.ai.service import AIBadOutput
-from app.api import goals, health
+from app.api import goals, health, plan
 from app.config import get_settings
 
 
@@ -22,6 +22,7 @@ def create_app() -> FastAPI:
     )
     app.include_router(health.router)
     app.include_router(goals.router)
+    app.include_router(plan.router)
 
     @app.exception_handler(AIUnavailable)
     def ai_unavailable(_: Request, exc: AIUnavailable) -> JSONResponse:

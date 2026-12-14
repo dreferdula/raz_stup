@@ -125,3 +125,31 @@ def test_downgrade_then_upgrade_again(pg_url, settings_env):
     assert tables(engine) == EXPECTED_TABLES
     command.downgrade(cfg, "base")
     engine.dispose()
+
+
+def test_schema_sql_matches_migrations(pg_url, settings_env):
+    """db/schema.sql (приложение Б отчёта) должен описывать ровно то, что дают все миграции."""
+    settings_env(DATABASE_URL=pg_url)
+    cfg = Config(str(ALEMBIC_INI))
+    cfg.set_main_option("script_location", str(ALEMBIC_INI.parent / "migrations"))
+    engine = create_engine(pg_url)
+    q = text(
+        "SELECT table_name, column_name, data_type, is_nullable, coalesce(column_default, '') "
+        "FROM information_schema.columns WHERE table_schema = 'public' AND table_name <> 'alembic_version' "
+        "ORDER BY 1, 2"
+    )
+    command.upgrade(cfg, "head")
+    with engine.connect() as c:
+        by_migrations = c.execute(q).all()
+    command.downgrade(cfg, "base")
+    schema = (ALEMBIC_INI.parents[1] / "db" / "schema.sql").read_text(encoding="utf-8")
+    try:
+        with engine.begin() as c:
+            c.exec_driver_sql(schema)
+        with engine.connect() as c:
+            by_schema = c.execute(q).all()
+    finally:
+        with engine.begin() as c:
+            c.exec_driver_sql("DROP SCHEMA public CASCADE; CREATE SCHEMA public")
+        engine.dispose()
+    assert by_schema == by_migrations

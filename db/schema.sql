@@ -133,6 +133,13 @@ CREATE TABLE tasks (
     repeat_gap    smallint NOT NULL DEFAULT 7 CHECK (repeat_gap BETWEEN 1 AND 14),
     atomic        boolean NOT NULL DEFAULT false,
     tip           text,
+    if_then       text NOT NULL DEFAULT '',            -- план «когда — то» для шага
+    icon          text NOT NULL DEFAULT '',            -- пиктограмма шага в видеогайде
+    say           text NOT NULL DEFAULT '',            -- текст озвучки шага
+    branches      jsonb NOT NULL DEFAULT '[]',         -- развилки: [{"label": "Ответили", "to": "<id шага>"}]
+    step_format   text CHECK (step_format IN ('checklist', 'flow', 'map')),  -- формат шагов у задачи-родителя
+    step_format_why text NOT NULL DEFAULT '',
+    mind_map      jsonb,                               -- карта темы: {"center", "branches": [{"title", "items"}]}
     created_at    timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT subtask_not_repeat CHECK (parent_id IS NULL OR repeat_total = 0)
 );
