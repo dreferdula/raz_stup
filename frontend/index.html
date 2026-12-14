@@ -28,7 +28,8 @@ button{cursor:pointer}
 
 <style>
 .top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px max(16px,calc((100vw - 1320px)/2));background:var(--bg);border-bottom:1px solid var(--line)}
-.brand{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-size:24px;font-weight:600;margin-right:auto}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-size:24px;font-weight:600;margin-right:auto;border:0;background:none;color:inherit;padding:4px 8px 4px 4px;margin-left:-4px;border-radius:10px;cursor:pointer;transition:background .2s}
+.brand:hover{background:var(--soft)}.brand:hover svg{transform:translateY(-1px)}.brand svg{transition:transform .2s}
 .brand svg{width:30px;height:30px}
 #planSel{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:6px 10px;max-width:280px;font-size:14px}
 .pill{font-size:13px;padding:6px 10px;border-radius:99px;background:var(--soft);color:var(--mute);display:flex;align-items:center;gap:6px}
@@ -37,7 +38,7 @@ button{cursor:pointer}
 @media(max-width:999px){.top{position:static}.seg{display:flex;gap:4px;padding:8px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:4;background:var(--bg)}.seg button{flex:1;min-height:40px;border:0;border-radius:8px;background:none;font-weight:500;color:var(--mute)}.seg button.on{background:var(--accs);color:var(--acc)}#planSel{max-width:160px}}
 </style>
 <claude-header class="top">
-  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 27h7v-6h6v-6h6V9h5" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="28" cy="5" r="3" fill="var(--acc)"/></svg>Ступени</div>
+  <button class="brand" data-act="home" aria-label="Ступени — к плану" title="К плану"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 27h7v-6h6v-6h6V9h5" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="28" cy="5" r="3" fill="var(--acc)"/></svg>Ступени</button>
   <select id="planSel" aria-label="Мои цели"></select>
   <span id="aiPill" class="pill">ИИ подключается…</span>
   <button class="btn sm lvl" id="lvlBtn" data-act="ach" aria-label="Уровень и достижения"><b id="lvlN">Ур. 1</b><span class="lbar"><i id="lvlBar"></i></span><span id="lvlXp">0 XP</span></button>
@@ -1322,6 +1323,7 @@ document.addEventListener('click',e=>{
   else if(a==='parseProfile'){if(!S.busy)parseProfile()}
   else if(a==='pdel'){S.profile[b.dataset.k].splice(Number(b.dataset.i),1);saveProfile();render()}
   else if(a==='clearProfile'){if(b.dataset.sure){S.profile=emptyProfile();saveProfile();pStatus('Профиль удалён.');delete b.dataset.sure;b.textContent='Удалить профиль';render()}else{b.dataset.sure='1';b.textContent='Точно удалить? Нажмите ещё раз'}}
+  else if(a==='home'){S.profView=false;S.confirm=null;if(plan())S.composing=false;S.view='plan';render();window.scrollTo({top:0,behavior:'smooth'})}
   else if(a==='compose'){S.profView=false;S.composing=true;S.view='plan';render();window.scrollTo(0,0);setTimeout(()=>$('#gGoal').focus(),50)}
   else if(a==='cancel'){S.composing=false;gStatus('');render()}
   else if(a==='ex'){$('#gGoal').value=b.textContent;$('#gGoal').focus()}
