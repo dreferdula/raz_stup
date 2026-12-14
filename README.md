@@ -47,7 +47,7 @@ backend/
     main.py        создание приложения, подключение роутеров, /health
     config.py      настройки из .env
     db.py          подключение к PostgreSQL
-    models/        таблицы базы как классы Python (SQLAlchemy)
+    repo/          запросы к базе: цели, стратегии, профиль (SQL, схема — db/schema.sql)
     schemas/       формат запросов и ответов API, схемы ответов ИИ (Pydantic)
     api/           эндпоинты: auth, goals, plan, profile, interview, chat, game
     services/      логика: планировщик, опыт и достижения, детекторы «!»
