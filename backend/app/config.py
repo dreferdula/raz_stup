@@ -23,6 +23,19 @@ class Settings(BaseSettings):
 
     free_ai_requests_per_day: int = 30
 
+    # вход по ссылке на почту
+    app_url: str = "http://localhost:8000"  # куда вернуть человека после входа
+    resend_api_key: SecretStr = SecretStr("")
+    mail_from: str = "Ступени <onboarding@resend.dev>"
+    login_link_minutes: int = 15
+    login_links_per_hour: int = 5
+    session_days: int = 30
+    cookie_name: str = "stupeni_session"
+
+    @property
+    def cookie_secure(self) -> bool:
+        return self.environment not in ("dev", "test")
+
 
 @lru_cache
 def get_settings() -> Settings:

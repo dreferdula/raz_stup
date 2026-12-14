@@ -35,6 +35,7 @@ EXPECTED_TABLES = {
     "alerts",
     "ai_requests",
     "subscriptions",
+    "sessions",
 }
 
 

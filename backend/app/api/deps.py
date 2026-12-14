@@ -6,11 +6,12 @@ from typing import Annotated
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Depends, Header, HTTPException, Request, status
 from sqlalchemy import Engine, text
 
 from app.config import get_settings
 from app.db import get_engine
+from app.repo.auth import session_user
 
 
 def engine() -> Engine:
@@ -24,21 +25,28 @@ class CurrentUser:
 
 
 def current_user(
+    request: Request,
     eng: Annotated[Engine, Depends(engine)],
     x_user_id: Annotated[UUID | None, Header(include_in_schema=False)] = None,
 ) -> CurrentUser:
-    """ВРЕМЕННО, до задачи #3 (вход по ссылке): пользователь берётся из заголовка X-User-Id.
+    """Пользователь по cookie сессии (задача #3).
 
-    Работает только в окружениях dev и test. В production этот путь закрыт: всегда 401,
-    пока не появится настоящая сессия в httpOnly cookie.
+    Заголовок X-User-Id оставлен только для окружений dev и test: на нём построены тесты API.
+    В production он игнорируется, без сессии всегда 401.
     """
-    if get_settings().environment not in ("dev", "test") or x_user_id is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Нужно войти")
-    with eng.connect() as c:
-        tier = c.execute(text("SELECT tier::text FROM users WHERE id = :u"), {"u": x_user_id}).scalar()
-    if tier is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Нужно войти")
-    return CurrentUser(x_user_id, tier)
+    s = get_settings()
+    token = request.cookies.get(s.cookie_name)
+    if token:
+        with eng.begin() as c:
+            found = session_user(c, token)
+        if found:
+            return CurrentUser(*found)
+    if s.environment in ("dev", "test") and x_user_id is not None:
+        with eng.connect() as c:
+            tier = c.execute(text("SELECT tier::text FROM users WHERE id = :u"), {"u": x_user_id}).scalar()
+        if tier is not None:
+            return CurrentUser(x_user_id, tier)
+    raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Нужно войти")
 
 
 def user_today(eng: Engine, user: CurrentUser) -> date:
