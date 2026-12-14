@@ -1,0 +1,78 @@
+"""Клиенты языковой модели.
+
+LLM — общий интерфейс. AnthropicLLM ходит в Claude API, FakeLLM отдаёт заранее
+заданные ответы и нужен для тестов и разработки без ключа.
+"""
+
+from collections import deque
+from collections.abc import Iterable
+from dataclasses import dataclass
+from typing import Protocol
+
+from app.config import get_settings
+
+
+class AIUnavailable(Exception):
+    """Модель недоступна: нет ключа, сеть, лимиты, ошибка на стороне API."""
+
+
+@dataclass(frozen=True)
+class Message:
+    role: str  # "user" | "assistant"
+    content: str
+
+
+@dataclass(frozen=True)
+class Completion:
+    text: str
+    input_tokens: int
+    output_tokens: int
+
+
+class LLM(Protocol):
+    def complete(
+        self, *, model: str, system: str, messages: list[Message], max_tokens: int
+    ) -> Completion: ...
+
+
+class AnthropicLLM:
+    def __init__(self, client=None, timeout_s: float = 60.0):
+        if client is None:
+            key = get_settings().anthropic_api_key.get_secret_value()
+            if not key:
+                raise AIUnavailable("ANTHROPIC_API_KEY не задан")
+            import anthropic
+
+            # SDK сам повторяет запрос при 429, 5xx и обрывах сети (2 раза, с паузой)
+            client = anthropic.Anthropic(api_key=key, timeout=timeout_s, max_retries=2)
+        self._client = client
+
+    def complete(self, *, model: str, system: str, messages: list[Message], max_tokens: int) -> Completion:
+        import anthropic
+
+        try:
+            resp = self._client.messages.create(
+                model=model,
+                max_tokens=max_tokens,
+                system=system,
+                messages=[{"role": m.role, "content": m.content} for m in messages],
+            )
+        except anthropic.APIError as e:
+            raise AIUnavailable(type(e).__name__) from e
+        text = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
+        return Completion(text, resp.usage.input_tokens, resp.usage.output_tokens)
+
+
+class FakeLLM:
+    """Отдаёт ответы по очереди и запоминает запросы. Исключение в очереди — выбрасывается."""
+
+    def __init__(self, replies: Iterable[str | Exception]):
+        self.replies = deque(replies)
+        self.calls: list[dict] = []
+
+    def complete(self, *, model: str, system: str, messages: list[Message], max_tokens: int) -> Completion:
+        self.calls.append({"model": model, "system": system, "messages": list(messages)})
+        reply = self.replies.popleft()
+        if isinstance(reply, Exception):
+            raise reply
+        return Completion(reply, input_tokens=100, output_tokens=len(reply) // 4 + 1)
