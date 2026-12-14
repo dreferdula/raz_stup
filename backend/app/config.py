@@ -4,6 +4,7 @@
 """
 
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -32,6 +33,8 @@ class Settings(BaseSettings):
     login_links_per_hour: int = 5
     session_days: int = 30
     cookie_name: str = "stupeni_session"
+
+    frontend_dir: str = str(Path(__file__).resolve().parents[2] / "frontend")
 
     @property
     def cookie_secure(self) -> bool:

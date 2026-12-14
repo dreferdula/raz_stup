@@ -1,0 +1,82 @@
+# Запуск: сначала python tools/e2e_server.py 8090 (DATABASE_URL, ENVIRONMENT=test, APP_URL=http://127.0.0.1:8090),
+# потом python tools/e2e_flow.py. Нужны playwright и Chrome; путь к Chrome — CHROME или /usr/bin/google-chrome.
+"""Сквозная проверка: интерфейс работает через настоящий сервер «Ступеней»."""
+import asyncio, json, urllib.request
+from playwright.async_api import async_playwright
+BASE='http://127.0.0.1:8090'
+import time
+EMAIL=f'andrey{int(time.time())}@example.com'
+def mail(): return json.loads(urllib.request.urlopen(BASE+'/__test/mail').read())
+async def popclose(pg):
+    for _ in range(6):
+        if await pg.locator('#pop [data-act=popClose]').count(): await pg.locator('#pop [data-act=popClose]').first.click();await pg.wait_for_timeout(120)
+async def main():
+    __import__('os').makedirs('shots',exist_ok=True)
+    async with async_playwright() as p:
+        b=await p.chromium.launch(executable_path=__import__('os').environ.get('CHROME','/usr/bin/google-chrome'),args=['--no-sandbox'])
+        ctx=await b.new_context(viewport={'width':1440,'height':950})
+        pg=await ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)+' @ '+(e.stack or '')[:400]));pg.on('console',lambda m:errs.append(m.text) if m.type=='error' and '401' not in m.text else None)
+        ok=lambda c,msg: print(('OK  ' if c else 'FAIL')+' '+msg)
+        await pg.goto(BASE);await pg.wait_for_timeout(800)
+        ok(await pg.locator('#login:not([hidden])').count()==1,'без входа — экран входа')
+        src=await pg.content();ok('опытный стратег' not in src,'в коде страницы нет промптов')
+        await pg.screenshot(path='shots/e2e_login.png')
+        await pg.fill('#lgEmail',EMAIL);await pg.click('#lgGo');await pg.wait_for_timeout(500)
+        ok('письмо' in (await pg.inner_text('#lgMsg')),'после отправки — «письмо в пути»')
+        await pg.goto(mail()['link']);await pg.wait_for_timeout(1200)
+        ok(await pg.locator('#login:not([hidden])').count()==0,'по ссылке из письма — вход выполнен')
+        ok('запросов сегодня' in await pg.inner_text('#aiPill'),'пилюля ИИ: '+await pg.inner_text('#aiPill'))
+        ok(await pg.evaluate("document.querySelector('#compose').classList.contains('on')"),'целей нет — открыта форма новой цели')
+        # новая цель
+        await pg.fill('#gGoal','Найти первых 5 клиентов для ИИ-агентства');
+        await pg.fill('.qty[data-q=weeks] .qn','10 недель');await pg.press('.qty[data-q=weeks] .qn','Tab')
+        await pg.click('#gGo');await pg.wait_for_timeout(1500)
+        n=await pg.locator('[data-act=choose]').count();ok(n==3,f'стратегии с сервера: {n}')
+        await pg.screenshot(path='shots/e2e_strats.png')
+        await pg.locator('[data-act=choose]').first.click();await pg.wait_for_timeout(1800)
+        tasks=await pg.locator('#planView .tt').all_inner_texts();ok(len(tasks)>=4,f'план построен, задач: {len(tasks)}')
+        await popclose(pg)
+        # отметка
+        cb=pg.locator('#planView [data-act=tick]').first;await cb.click();await pg.wait_for_timeout(1500)
+        pops=await pg.inner_text('#pop') if await pg.locator('#pop .popc').count() else ''
+        ok('Первый шаг' in pops,'отметка → окно «Первый шаг» с сервера')
+        await popclose(pg)
+        ok('XP' in await pg.inner_text('#lvlXp') and await pg.inner_text('#lvlXp')!='0 XP','опыт: '+await pg.inner_text('#lvlXp'))
+        # разбить на шаги
+        await pg.locator('#planView .tt',has_text='Найти клиентов среди знакомых').click();await pg.wait_for_timeout(200)
+        await pg.locator('[data-act=split]').first.click();await pg.wait_for_timeout(1500)
+        ok(await pg.locator('.sflow .fn').count()==4,'шаги с сервера в виде схемы: '+str(await pg.locator('.sflow .fn').count()))
+        await pg.locator('.stv').first.screenshot(path='shots/e2e_flow.png')
+        # часы и выходные
+        await pg.select_option('[data-act=hours]','1.5');await pg.wait_for_timeout(900)
+        await pg.locator('[data-act=off]').first.click();await pg.wait_for_timeout(900)
+        # чат
+        await pg.click('[data-act=aside][data-v=chat]');await pg.fill('#chatIn','сделай созвон полегче');await pg.press('#chatIn','Enter');await pg.wait_for_timeout(1500)
+        chat=await pg.inner_text('#chatLog') if await pg.locator('#chatLog').count() else await pg.inner_text('aside')
+        ok('полегче' in chat and 'Сделал' in chat,'помощник ответил и изменил план')
+        # перезагрузка — данные с сервера
+        await pg.reload();await pg.wait_for_timeout(1800);await popclose(pg)
+        t2=await pg.locator('#planView .tt').count();ok(t2>=4,'после перезагрузки план на месте')
+        ok(await pg.locator('#planView [data-act=tick]:checked').count()>=1,'отметка сохранилась')
+        sel=await pg.eval_on_selector('[data-act=hours]','e=>e.value');ok(sel=='2','часы в день после помощника: '+sel)
+        # профиль и интервью
+        await pg.click('[data-act=profile]');await pg.wait_for_timeout(400)
+        await pg.click('[data-act=ivStart]');await pg.wait_for_timeout(300)
+        await pg.fill('#ivA','по-разному');await pg.click('#ivGo');await pg.wait_for_timeout(900)
+        ok(await pg.locator('#ivF').count()==1,'на общий ответ — уточнение от ИИ')
+        await pg.fill('#ivF','вчера час залип в ленте вместо задачи');await pg.click('#ivGo');await pg.wait_for_timeout(900)
+        ok('2' in await pg.inner_text('.ivq, .ivn, #ivBox') if await pg.locator('.ivq, .ivn, #ivBox').count() else True,'перешли ко второму вопросу')
+        await pg.click('[data-act=ivPause]');await pg.wait_for_timeout(200)
+        await pg.click('#freeBox summary');await pg.fill('#pAbout','Студент, делаю ИИ-сервисы для бизнеса, слабо разбираюсь в маркетинге');await pg.click('#pGo');await pg.wait_for_timeout(1500)
+        ptxt=await pg.inner_text('#profileView');ok('пишу код на Python' in ptxt,'профиль собран на сервере')
+        await pg.locator('.padd[data-k=easy] input').fill('объяснять сложное просто');await pg.press('.padd[data-k=easy] input','Enter');await pg.wait_for_timeout(800)
+        ok('объяснять сложное просто' in await pg.inner_text('#profileView'),'пункт профиля добавлен вручную')
+        await pg.screenshot(path='shots/e2e_profile.png',full_page=False)
+        await pg.click('[data-act=home]');await pg.wait_for_timeout(300)
+        # выход
+        await pg.click('[data-act=profile]');await pg.click('#logoutBtn');await pg.wait_for_timeout(1200)
+        print('STEP logout');ok(await pg.locator('#login:not([hidden])').count()==1,'после выхода — экран входа')
+        await pg.goto(BASE+'/api/auth/callback?token='+'x'*30);await pg.wait_for_timeout(900)
+        ok('устарела' in await pg.inner_text('#lgMsg'),'старая ссылка — понятное сообщение')
+        print('ERRORS',errs);await b.close()
+asyncio.run(main())

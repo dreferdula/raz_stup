@@ -29,14 +29,42 @@
 | Тесты | pytest, Playwright, Locust |
 | Поставка | Docker, docker-compose, GitHub Actions |
 
+## Запуск целиком на своём компьютере (macOS)
+
+```bash
+brew install postgresql@16 && brew services start postgresql@16
+createdb stupeni
+
+cd backend
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+cp ../.env.example .env        # заполни DATABASE_URL, ANTHROPIC_API_KEY, RESEND_API_KEY
+alembic upgrade head           # создать таблицы
+python ../tools/build_frontend.py
+uvicorn app.main:app --reload  # открой http://localhost:8000
+```
+
+Для `DATABASE_URL` на Mac обычно подходит `postgresql+psycopg://localhost/stupeni`.
+Без `RESEND_API_KEY` в режиме `ENVIRONMENT=dev` письмо со ссылкой для входа печатается в терминал.
+
+## Два режима интерфейса
+
+`frontend/index.html` — один файл на два режима:
+
+- **на сервере «Ступеней»** (страница видит `/health`) — вход по почте, ИИ, хранение, отметки и игра идут через API;
+- **на claude.ai** — прототип: ИИ и хранилище платформы claude.ai, промпты в коде страницы.
+
+Сервер отдаёт собранную версию `frontend/dist/index.html` (`tools/build_frontend.py`), из которой промпты
+вырезаны: в браузер они не попадают. Демо-план в обоих режимах локальный.
+
 ## Структура
 
 ```
-frontend/   интерфейс: отрисовка, формы, диктовка (сейчас прототип v3 на платформе claude.ai)
+frontend/   интерфейс: один файл, работает и через сервер, и как прототип на claude.ai
 backend/    сервер на FastAPI — пишется на вехе M1 (задачи #1–#11)
 db/         схема PostgreSQL и проверочный скрипт
 docs/       бэклог, процесс разработки
-tools/      служебные скрипты (генерация бэклога)
+tools/      сборка интерфейса, бэклог, сквозная проверка в браузере (e2e_server.py + e2e_flow.py)
 ```
 
 Целевая структура сервера:

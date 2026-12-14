@@ -5,9 +5,10 @@
 """
 
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
-from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI, Request, Response
+from fastapi.responses import FileResponse, JSONResponse
 
 from app.ai.llm import AIUnavailable
 from app.ai.service import AIBadOutput, AILimitExceeded
@@ -53,7 +54,22 @@ def create_app() -> FastAPI:
     def ai_bad_output(_: Request, exc: AIBadOutput) -> JSONResponse:
         return JSONResponse(status_code=502, content={"detail": "ИИ ответил некорректно, попробуйте ещё раз"})
 
+    @app.get("/", include_in_schema=False)
+    def index() -> FileResponse:
+        """Интерфейс. Собранная версия без промптов (frontend/dist), если она есть, иначе исходник."""
+        return FileResponse(frontend_index(), headers={"Cache-Control": "no-cache"})
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    def favicon() -> Response:
+        return Response(status_code=204)
+
     return app
+
+
+def frontend_index() -> Path:
+    root = Path(get_settings().frontend_dir)
+    built = root / "dist" / "index.html"
+    return built if built.exists() else root / "index.html"
 
 
 app = create_app()

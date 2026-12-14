@@ -22,3 +22,5 @@ playwright-report/
 .idea/
 .vscode/
 *.log
+frontend/dist/
+shots/
