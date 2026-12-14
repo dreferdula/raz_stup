@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 
 from app.ai.llm import AIUnavailable
 from app.ai.service import AIBadOutput
-from app.api import game, goals, health, plan, profile
+from app.api import auth, game, goals, health, plan, profile
 from app.config import get_settings
 
 
@@ -21,6 +21,7 @@ def create_app() -> FastAPI:
         description="Цель → стратегии → этапы → задачи на каждый день.",
     )
     app.include_router(health.router)
+    app.include_router(auth.router)
     app.include_router(goals.router)
     app.include_router(plan.router)
     app.include_router(profile.router)
