@@ -17,6 +17,7 @@ from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import Engine
 
+from app.ai.service import DbLog, daily_limit
 from app.api.deps import CurrentUser, current_user, engine
 from app.config import get_settings
 from app.repo import auth as repo
@@ -52,6 +53,8 @@ class MeOut(BaseModel):
     display_name: str | None
     tz: str
     tier: str
+    ai_requests_today: int = Field(description="Запросов к ИИ с начала суток (UTC)")
+    ai_limit: int = Field(description="Дневной лимит запросов к ИИ на тарифе")
 
 
 class MePatch(BaseModel):
@@ -136,19 +139,23 @@ def verify(body: TokenIn, eng: Eng, response: Response) -> Response:
     return response
 
 
-@router.get("/me", response_model=MeOut)
-def me(user: User, eng: Eng) -> dict:
+def _me(eng: Engine, user: CurrentUser) -> dict:
     with eng.connect() as c:
         m = repo.me(c, user.id)
-    return {**m, "id": str(m["id"])}
+    used = DbLog(eng).count_today(user.id)
+    return {**m, "id": str(m["id"]), "ai_requests_today": used, "ai_limit": daily_limit(m["tier"])}
+
+
+@router.get("/me", response_model=MeOut)
+def me(user: User, eng: Eng) -> dict:
+    return _me(eng, user)
 
 
 @router.patch("/me", response_model=MeOut)
 def patch_me(body: MePatch, user: User, eng: Eng) -> dict:
     with eng.begin() as c:
         repo.update_me(c, user.id, body.model_dump(exclude_unset=True))
-        m = repo.me(c, user.id)
-    return {**m, "id": str(m["id"])}
+    return _me(eng, user)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)

@@ -15,7 +15,7 @@ from app.ai import agents
 from app.ai.context import INTERVIEW_HINTS, INTERVIEW_QUESTIONS, PROFILE_FIELDS, InterviewAnswer, clarity, growth_level
 from app.ai.deps import get_ai_service
 from app.ai.llm import AIUnavailable
-from app.ai.service import AIBadOutput, AIService
+from app.ai.service import AIBadOutput, AILimitExceeded, AIService
 from app.api.deps import CurrentUser, current_user, engine
 from app.repo import profile as repo
 
@@ -210,7 +210,8 @@ def answer(no: No, body: AnswerIn, user: User, eng: Eng, ai: AI, check: bool = T
         try:
             r = agents.interviewer(ai, INTERVIEW_QUESTIONS[no - 1], text_, agents.Caller(user.id, user.tier))
             followup = "" if r.clear else r.followup
-        except (AIUnavailable, AIBadOutput):
+        except (AIUnavailable, AIBadOutput, AILimitExceeded):
+            # интервью не должно ломаться из-за ИИ: ответ сохраняем без уточнения
             followup = ""
     with eng.begin() as c:
         repo.save_answer(c, user.id, no, text_, clarity(text_), followup)
