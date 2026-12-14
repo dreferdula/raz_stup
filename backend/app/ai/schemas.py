@@ -126,28 +126,130 @@ class PlannerOut(BaseModel):
 
 # --- Декомпозитор ----------------------------------------------------------------------------
 
+ICONS = (
+    "write",
+    "call",
+    "message",
+    "mail",
+    "read",
+    "search",
+    "list",
+    "calendar",
+    "code",
+    "design",
+    "money",
+    "people",
+    "idea",
+    "video",
+    "study",
+    "run",
+    "chart",
+    "check",
+)
+
+
+def _icon(v: Any) -> str:
+    v = str(v or "").strip().lower()
+    return v if v in ICONS else "check"
+
+
+def _fmt(v: Any) -> str:
+    v = str(v or "").strip().lower()
+    return v if v in ("checklist", "flow", "map") else "checklist"
+
+
+class Branch(BaseModel):
+    label: Annotated[str, _text(40)] = Field(alias="if", min_length=1)
+    go: int = Field(ge=1, le=6)
+
+    model_config = {"populate_by_name": True}
+
 
 class Step(BaseModel):
     title: Annotated[str, _text(160)] = Field(min_length=1)
     minutes: Annotated[int, _clamp(5, 240, 15)] = 15
     difficulty: Difficulty = "easy"
     done: Text = ""
+    if_then: Annotated[str, _text(200)] = ""
+    branches: list[Branch] = []
+    icon: Annotated[str, BeforeValidator(_icon)] = "check"
+    say: Annotated[str, _text(300)] = ""
+
+    @field_validator("branches", mode="before")
+    @classmethod
+    def _keep_valid(cls, v):
+        out = []
+        for b in _cut(v, 3):
+            try:
+                out.append(Branch.model_validate(b))
+            except ValidationError:
+                pass
+        return out
+
+
+class MapBranch(BaseModel):
+    title: Annotated[str, _text(40)] = Field(min_length=1)
+    items: list[Annotated[str, _text(40)]] = []
+
+    @field_validator("items", mode="before")
+    @classmethod
+    def _items(cls, v):
+        return [x for x in _cut(v, 4) if str(x).strip()]
+
+
+class MindMap(BaseModel):
+    center: Annotated[str, _text(60)] = Field(min_length=1)
+    branches: list[MapBranch] = Field(min_length=2)
+
+    @field_validator("branches", mode="before")
+    @classmethod
+    def _six(cls, v):
+        out = []
+        for b in _cut(v, 6):
+            try:
+                out.append(MapBranch.model_validate(b))
+            except ValidationError:
+                pass
+        return out
 
 
 class DecomposerOut(BaseModel):
     atomic: Flag = False
     tip: Text = ""
+    format: Annotated[Literal["checklist", "flow", "map"], BeforeValidator(_fmt)] = "checklist"
+    format_why: Annotated[str, _text(120)] = ""
     steps: list[Step] = []
+    map: MindMap | None = None
 
     @field_validator("steps", mode="before")
     @classmethod
     def _six(cls, v):
         return _cut(v, 6)
 
+    @field_validator("map", mode="before")
+    @classmethod
+    def _map(cls, v):
+        # кривая карта не должна ломать весь ответ: без неё просто покажем чек-лист
+        if not isinstance(v, dict):
+            return None
+        try:
+            return MindMap.model_validate(v)
+        except ValidationError:
+            return None
+
     @model_validator(mode="after")
-    def _need_steps(self):
+    def _consistent(self):
         if not self.atomic and len(self.steps) < 2:
             raise ValueError("если задача не атомарная, нужно 2–6 шагов")
+        n = len(self.steps)
+        for st in self.steps:
+            st.branches = [b for b in st.branches if b.go <= n]
+        if self.format == "map" and self.map is None:
+            self.format = "checklist"
+        if self.format == "flow" and not any(st.branches for st in self.steps):
+            self.format = "checklist"
+        if self.format != "map":
+            self.map = None
         return self
 
 

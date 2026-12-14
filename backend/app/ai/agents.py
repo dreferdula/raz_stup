@@ -96,7 +96,7 @@ def decomposer(
         schema=DecomposerOut,
         user_id=who.user_id,
         tier=who.tier,
-        max_tokens=2000,
+        max_tokens=3000,
     )
 
 
