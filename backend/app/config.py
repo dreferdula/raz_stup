@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://stupeni:stupeni@localhost:5432/stupeni"
 
     free_ai_requests_per_day: int = 30
+    pro_ai_requests_per_day: int = 300  # защита от злоупотреблений и ошибок в коде, а не продуктовый лимит
 
     # вход по ссылке на почту
     app_url: str = "http://localhost:8000"  # куда вернуть человека после входа

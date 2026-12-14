@@ -44,6 +44,14 @@ class AIBadOutput(Exception):
     """Модель дважды вернула ответ, который не проходит проверку."""
 
 
+class AILimitExceeded(Exception):
+    """Дневной лимит запросов к ИИ исчерпан."""
+
+    def __init__(self, limit: int, tier: str):
+        super().__init__(f"{tier}: {limit}")
+        self.limit, self.tier = limit, tier
+
+
 @dataclass
 class RequestRecord:
     user_id: UUID | None
@@ -59,6 +67,8 @@ class RequestRecord:
 class RequestLog(Protocol):
     def write(self, rec: RequestRecord) -> None: ...
 
+    def count_today(self, user_id: UUID) -> int: ...
+
 
 class MemoryLog:
     def __init__(self):
@@ -66,6 +76,9 @@ class MemoryLog:
 
     def write(self, rec: RequestRecord) -> None:
         self.records.append(rec)
+
+    def count_today(self, user_id: UUID) -> int:
+        return sum(1 for r in self.records if r.user_id == user_id)
 
 
 class DbLog:
@@ -86,6 +99,26 @@ class DbLog:
         except Exception:
             # журнал не должен ронять ответ пользователю
             log.exception("не удалось записать ai_requests")
+
+    def count_today(self, user_id: UUID) -> int:
+        """Запросы пользователя с начала текущих суток по UTC."""
+        try:
+            with self.engine.connect() as c:
+                return c.execute(
+                    text(
+                        "SELECT count(*) FROM ai_requests WHERE user_id = :u "
+                        "AND created_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'"
+                    ),
+                    {"u": user_id},
+                ).scalar()
+        except Exception:
+            log.exception("не удалось посчитать ai_requests")
+            return 0
+
+
+def daily_limit(tier: str) -> int:
+    s = get_settings()
+    return s.pro_ai_requests_per_day if tier == "pro" else s.free_ai_requests_per_day
 
 
 def model_for(agent: Agent, tier: str) -> str:
@@ -116,6 +149,10 @@ class AIService:
         tier: str = "free",
         max_tokens: int = 4000,
     ) -> T:
+        if user_id is not None:
+            limit = daily_limit(tier)
+            if self.log.count_today(user_id) >= limit:
+                raise AILimitExceeded(limit, tier)
         model = model_for(agent, tier)
         messages = [Message("user", prompt)]
         tokens_in = tokens_out = 0
