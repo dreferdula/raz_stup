@@ -230,3 +230,52 @@ def test_empty_answer_rules(schema):
     else:
         with pytest.raises(ValidationError):
             schema.model_validate({})
+
+
+# --- Декомпозитор v2: формат, развилки, карта, иконки, озвучка --------------------------------
+
+STEP = {"title": "Шаг", "minutes": 10, "difficulty": "easy", "done": "d", "if_then": "", "icon": "list", "say": "s"}
+
+
+def test_decomposer_prompt_asks_for_formats():
+    p = prompts.render("decomposer", **{k: "x" for k in EXPECTED_VARS["decomposer"]})
+    for word in ('"checklist"', '"flow"', '"map"', '"if_then"', '"icon"', '"say"', '"format_why"'):
+        assert word in p
+
+
+def test_flow_keeps_valid_branches_only():
+    out = DecomposerOut.model_validate(
+        {
+            "format": "flow",
+            "steps": [
+                {**STEP, "branches": [{"if": "Ответили", "go": 3}, {"if": "Нет", "go": 9}, {"if": "", "go": 2}]},
+                STEP,
+                STEP,
+            ],
+        }
+    )
+    assert out.format == "flow"
+    assert [(b.label, b.go) for b in out.steps[0].branches] == [("Ответили", 3)]
+
+
+def test_flow_without_branches_becomes_checklist():
+    out = DecomposerOut.model_validate({"format": "flow", "steps": [STEP, STEP]})
+    assert out.format == "checklist"
+
+
+def test_map_format_needs_a_map():
+    good = {"center": "Выбор ноутбука", "branches": [{"title": "Задачи", "items": ["учёба", ""]}, {"title": "Бюджет"}]}
+    out = DecomposerOut.model_validate({"format": "map", "steps": [STEP, STEP], "map": good})
+    assert out.format == "map" and out.map.branches[0].items == ["учёба"]
+    broken = DecomposerOut.model_validate({"format": "map", "steps": [STEP, STEP], "map": {"center": "x"}})
+    assert broken.format == "checklist" and broken.map is None
+
+
+def test_map_dropped_for_other_formats():
+    m = {"center": "c", "branches": [{"title": "a"}, {"title": "b"}]}
+    assert DecomposerOut.model_validate({"format": "checklist", "steps": [STEP, STEP], "map": m}).map is None
+
+
+def test_unknown_icon_and_format_are_normalized():
+    out = DecomposerOut.model_validate({"format": "diagram", "steps": [{**STEP, "icon": "rocket"}, STEP]})
+    assert out.format == "checklist" and out.steps[0].icon == "check" and out.steps[1].icon == "list"
