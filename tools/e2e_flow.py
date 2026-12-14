@@ -1,5 +1,6 @@
 # Запуск: сначала python tools/e2e_server.py 8090 (DATABASE_URL, ENVIRONMENT=test, APP_URL=http://127.0.0.1:8090),
 # потом python tools/e2e_flow.py. Нужны playwright и Chrome; путь к Chrome — CHROME или /usr/bin/google-chrome.
+# Код выхода 1, если есть хоть один FAIL или ошибка в консоли браузера — так скрипт работает в CI.
 """Сквозная проверка: интерфейс работает через настоящий сервер «Ступеней»."""
 import asyncio, json, urllib.request
 from playwright.async_api import async_playwright
@@ -16,7 +17,10 @@ async def main():
         b=await p.chromium.launch(executable_path=__import__('os').environ.get('CHROME','/usr/bin/google-chrome'),args=['--no-sandbox'])
         ctx=await b.new_context(viewport={'width':1440,'height':950})
         pg=await ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)+' @ '+(e.stack or '')[:400]));pg.on('console',lambda m:errs.append(m.text) if m.type=='error' and '401' not in m.text else None)
-        ok=lambda c,msg: print(('OK  ' if c else 'FAIL')+' '+msg)
+        fails=[]
+        def ok(c,msg):
+            print(('OK  ' if c else 'FAIL')+' '+msg)
+            if not c: fails.append(msg)
         await pg.goto(BASE);await pg.wait_for_timeout(800)
         ok(await pg.locator('#login:not([hidden])').count()==1,'без входа — экран входа')
         src=await pg.content();ok('опытный стратег' not in src,'в коде страницы нет промптов')
@@ -79,4 +83,5 @@ async def main():
         await pg.goto(BASE+'/api/auth/callback?token='+'x'*30);await pg.wait_for_timeout(900)
         ok('устарела' in await pg.inner_text('#lgMsg'),'старая ссылка — понятное сообщение')
         print('ERRORS',errs);await b.close()
-asyncio.run(main())
+        return len(fails)+len(errs)
+raise SystemExit(1 if asyncio.run(main()) else 0)

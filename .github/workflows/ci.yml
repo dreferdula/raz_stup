@@ -1,0 +1,111 @@
+# CI «Ступеней»: на каждый push в main и на каждый pull request.
+# Без зелёных проверок слить PR в main нельзя (защита ветки main).
+# Секреты не нужны: ИИ и почта в тестах подменены заглушками.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Линтер (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "ruff>=0.6"
+      - run: ruff check backend
+
+  test:
+    name: Тесты (Python ${{ matrix.python }}, PostgreSQL 16)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13"]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: stupeni_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/stupeni_test
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      # Node нужен для сверки планировщика и оценки чёткости ответов с кодом прототипа
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install -e ".[dev]"
+      - name: pytest + покрытие (порог 80%)
+        run: python -m pytest -q -rs --cov=app --cov-report=term-missing --cov-fail-under=80
+
+  e2e:
+    name: Сквозная проверка в браузере
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: stupeni_e2e
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/stupeni_e2e
+      ENVIRONMENT: test
+      APP_URL: http://127.0.0.1:8090
+      CHROME: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - run: pip install -e "backend[dev]" playwright
+      - name: Миграции
+        working-directory: backend
+        run: alembic upgrade head
+      - name: Сборка интерфейса без промптов
+        run: python tools/build_frontend.py
+      - name: Запуск сервера с заглушками ИИ и почты
+        run: |
+          python tools/e2e_server.py 8090 > e2e_server.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8090/health && exit 0; sleep 1; done
+          cat e2e_server.log; exit 1
+      - name: 21 шаг в Chrome
+        run: python tools/e2e_flow.py
+      - name: Скриншоты и лог сервера
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e
+          path: |
+            shots/
+            e2e_server.log
+          if-no-files-found: ignore

@@ -1,5 +1,7 @@
 # Ступени
 
+[![CI](https://github.com/dreferdula/raz_stup/actions/workflows/ci.yml/badge.svg)](https://github.com/dreferdula/raz_stup/actions/workflows/ci.yml)
+
 ИИ-сервис, который превращает большую цель в стратегию, этапы и план задач на каждый день.
 Учитывает сильные и слабые стороны человека и незаметно прокачивает слабые прямо в работе.
 
