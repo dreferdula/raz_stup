@@ -33,3 +33,24 @@ def test_openapi_docs_available():
     r = TestClient(create_app()).get("/openapi.json")
     assert r.status_code == 200
     assert r.json()["info"]["title"] == "Ступени API"
+
+
+def test_threadpool_is_widened_for_slow_ai_calls(settings_env):
+    """Ожидание ИИ занимает поток на 10–60 с: пул по умолчанию (40) блокировал весь сервер под нагрузкой."""
+    import anyio.to_thread
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    settings_env(THREADPOOL_SIZE="123")
+    seen = {}
+    app = create_app()
+
+    @app.get("/__pool")
+    async def pool():
+        seen["tokens"] = anyio.to_thread.current_default_thread_limiter().total_tokens
+        return {}
+
+    with TestClient(app) as c:
+        c.get("/__pool")
+    assert seen["tokens"] == 123

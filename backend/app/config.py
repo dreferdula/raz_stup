@@ -36,6 +36,11 @@ class Settings(BaseSettings):
 
     frontend_dir: str = str(Path(__file__).resolve().parents[2] / "frontend")
 
+    # Потоки для синхронных эндпоинтов. Запрос к ИИ держит поток 10–60 с, но не держит соединение с базой,
+    # поэтому потоков нужно намного больше, чем 40 по умолчанию: иначе ожидание ИИ блокирует весь сервер
+    # (нагрузочный тест, docs/load-test.md).
+    threadpool_size: int = 200
+
     @property
     def cookie_secure(self) -> bool:
         return self.environment not in ("dev", "test")
