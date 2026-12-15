@@ -5,6 +5,7 @@ GET /__test/mail отдаёт ссылку из последнего письм�
 Только для тестов: в приложение этот файл не входит.
 """
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -43,6 +44,22 @@ PROFILE = {"summary": "Студент, делает ИИ-сервисы", "stren
            "motivators": ["видимый прогресс"], "blockers": ["соцсети"]}
 
 
+# E2E_XSS=1: в каждую строку ответа «ИИ» подмешивается HTML с обработчиком событий.
+# Если интерфейс где-то вставит ответ модели как HTML, сработает window.__xss — так проверяется XSS (tools/e2e_xss.py).
+XSS = "<img src=x onerror=\"window.__xss=(window.__xss||0)+1\"><svg onload=\"window.__xss=1\">"
+KEEP = {"op", "id", "icon", "format", "difficulty", "value", "stage", "go", "warning"}
+
+
+def poison(v, key=""):
+    if isinstance(v, dict):
+        return {k: poison(x, k) for k, x in v.items()}
+    if isinstance(v, list):
+        return [poison(x, key) for x in v]
+    if isinstance(v, str) and key not in KEEP and v:
+        return XSS + v
+    return v
+
+
 class SmartFake:
     """Отвечает по первому предложению промпта, как настоящая модель отвечала бы по схеме."""
 
@@ -62,6 +79,8 @@ class SmartFake:
         else:
             r = {"reply": "Сделал задачу про созвон полегче и поставил 2 часа в день.",
                  "ops": [{"op": "set_difficulty", "id": "t4", "value": "easy"}, {"op": "set_hours", "value": 2}]}
+        if os.environ.get("E2E_XSS") == "1":
+            r = poison(r)
         text = json.dumps(r, ensure_ascii=False)
         return Completion(text, 500, len(text) // 4)
 

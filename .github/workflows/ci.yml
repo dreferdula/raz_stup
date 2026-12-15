@@ -100,6 +100,16 @@ jobs:
           cat e2e_server.log; exit 1
       - name: 21 шаг в Chrome
         run: python tools/e2e_flow.py
+      - name: Проверка XSS — «ИИ» подмешивает HTML в каждую строку ответа
+        # отдельный сервер на своём порту: не зависит от остановки первого
+        env:
+          APP_URL: http://127.0.0.1:8091
+          E2E_BASE: http://127.0.0.1:8091
+        run: |
+          E2E_XSS=1 python tools/e2e_server.py 8091 > e2e_xss_server.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8091/health > /dev/null && break; sleep 1; done
+          curl -sf http://127.0.0.1:8091/health > /dev/null || { cat e2e_xss_server.log; exit 1; }
+          python tools/e2e_xss.py
       - name: Скриншоты и лог сервера
         if: always()
         uses: actions/upload-artifact@v4
@@ -108,6 +118,7 @@ jobs:
           path: |
             shots/
             e2e_server.log
+            e2e_xss_server.log
           if-no-files-found: ignore
 
   docker:

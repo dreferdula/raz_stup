@@ -14,6 +14,7 @@ from app.ai.llm import AIUnavailable
 from app.ai.service import AIBadOutput, AILimitExceeded
 from app.api import auth, game, goals, health, plan, profile
 from app.config import get_settings
+from app.security import SecurityHeaders
 
 
 def create_app() -> FastAPI:
@@ -23,6 +24,7 @@ def create_app() -> FastAPI:
         version=s.app_version,
         description="Цель → стратегии → этапы → задачи на каждый день.",
     )
+    app.add_middleware(SecurityHeaders, production=s.environment == "production", index_path=frontend_index)
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(goals.router)
