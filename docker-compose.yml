@@ -1,0 +1,36 @@
+# Приложение целиком одной командой: docker compose up -d
+# Сервер: http://localhost:8000. Настройки и ключи — в файле .env рядом (шаблон .env.example).
+# Порт базы наружу не открыт: к ней ходит только сервер.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: stupeni
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-stupeni}
+      POSTGRES_DB: stupeni
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stupeni -d stupeni"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  app:
+    build: .
+    image: stupeni:latest
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://stupeni:${POSTGRES_PASSWORD:-stupeni}@db:5432/stupeni
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    restart: unless-stopped
+
+volumes:
+  pgdata:

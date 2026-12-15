@@ -109,3 +109,30 @@ jobs:
             shots/
             e2e_server.log
           if-no-files-found: ignore
+
+  docker:
+    name: Docker-образ и compose
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Сборка образа
+        run: docker build -t stupeni:ci .
+      - name: Образ меньше 250 МБ и запускается не от root
+        run: |
+          size=$(docker image inspect stupeni:ci --format '{{.Size}}')
+          echo "Размер образа: $((size / 1024 / 1024)) МБ"
+          test "$size" -lt $((250 * 1024 * 1024))
+          user=$(docker image inspect stupeni:ci --format '{{.Config.User}}')
+          echo "Пользователь: $user"
+          test -n "$user" && test "$user" != "root" && test "$user" != "0"
+      - name: docker compose up с нуля одной командой
+        run: |
+          docker compose up -d --build --wait --wait-timeout 180
+          curl -sf http://localhost:8000/health
+          curl -sf http://localhost:8000/ready | grep -q '"db":"ok"'
+          curl -sf http://localhost:8000/ | grep -q '<title>Ступени'
+          ! curl -sf http://localhost:8000/ | grep -q 'опытный стратег'
+          test "$(docker compose exec -T app id -u)" != "0"
+      - name: Логи контейнеров
+        if: always()
+        run: docker compose logs --no-color; docker compose down -v

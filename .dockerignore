@@ -1,0 +1,15 @@
+# В образ попадает только то, что копирует Dockerfile; остальное — мимо контекста сборки.
+.git
+.github
+.env
+**/.env
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.venv
+**/.coverage
+frontend/dist
+shots
+docs
+db
+backend/tests

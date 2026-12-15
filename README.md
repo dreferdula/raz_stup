@@ -49,6 +49,18 @@ uvicorn app.main:app --reload  # открой http://localhost:8000
 Для `DATABASE_URL` на Mac обычно подходит `postgresql+psycopg://localhost/stupeni`.
 Без `RESEND_API_KEY` в режиме `ENVIRONMENT=dev` письмо со ссылкой для входа печатается в терминал.
 
+## Запуск в Docker
+
+```bash
+cp .env.example .env     # заполни ANTHROPIC_API_KEY и RESEND_API_KEY
+docker compose up -d     # сервер + PostgreSQL, миграции накатываются при старте
+open http://localhost:8000
+```
+
+Образ: `python:3.12-slim`, запуск не от root, healthcheck на `/health`, в образе только серверная
+версия интерфейса без промптов. Порт базы наружу не открыт. Остановить: `docker compose down`
+(данные остаются в томе `pgdata`; `down -v` удаляет и их).
+
 ## Два режима интерфейса
 
 `frontend/index.html` — один файл на два режима:
