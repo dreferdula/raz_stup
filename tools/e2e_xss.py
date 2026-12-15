@@ -1,4 +1,5 @@
 # Запуск: E2E_XSS=1 python tools/e2e_server.py 8090 (DATABASE_URL, ENVIRONMENT=test, APP_URL=http://127.0.0.1:8090),
+# другой порт — через E2E_BASE и APP_URL,
 # потом python tools/e2e_xss.py. Код выхода 1, если хоть одна строка от ИИ или от человека выполнилась как HTML.
 """Проверка XSS (задача #16): «ИИ» в каждую строку ответа подмешивает <img onerror> и <svg onload>.
 
@@ -13,7 +14,7 @@ import urllib.request
 
 from playwright.async_api import async_playwright
 
-BASE = "http://127.0.0.1:8090"
+BASE = os.environ.get("E2E_BASE", "http://127.0.0.1:8090")
 EMAIL = f"xss{int(time.time())}@example.com"
 TAG = '<img src=x onerror="window.__xss=(window.__xss||0)+1">'
 
