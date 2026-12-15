@@ -4,9 +4,11 @@
 Документация API:        http://localhost:8000/docs
 """
 
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import anyio.to_thread
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 
@@ -17,9 +19,16 @@ from app.config import get_settings
 from app.security import SecurityHeaders
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    anyio.to_thread.current_default_thread_limiter().total_tokens = get_settings().threadpool_size
+    yield
+
+
 def create_app() -> FastAPI:
     s = get_settings()
     app = FastAPI(
+        lifespan=lifespan,
         title="Ступени API",
         version=s.app_version,
         description="Цель → стратегии → этапы → задачи на каждый день.",

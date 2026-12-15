@@ -7,6 +7,7 @@ GET /__test/mail отдаёт ссылку из последнего письм�
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
@@ -64,6 +65,8 @@ class SmartFake:
     """Отвечает по первому предложению промпта, как настоящая модель отвечала бы по схеме."""
 
     def complete(self, *, model, system, messages, max_tokens):
+        # E2E_AI_DELAY=3 — «модель» думает 3 секунды, как настоящая (для нагрузочного теста)
+        time.sleep(float(os.environ.get("E2E_AI_DELAY", "0")))
         p = messages[0].content
         if p.startswith("Ты — опытный стратег"):
             r = STRATS
