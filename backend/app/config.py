@@ -41,6 +41,14 @@ class Settings(BaseSettings):
     # (нагрузочный тест, docs/load-test.md).
     threadpool_size: int = 200
 
+    # наблюдение (задача #24): ошибки — в Sentry, если задан DSN; логи — JSON в stdout
+    sentry_dsn: SecretStr = SecretStr("")
+    log_format: str = "json"  # json | text
+    log_level: str = "INFO"
+    # обратная связь (задача #26): куда присылать письма с отзывами; пусто — только сохранять в базе
+    feedback_to: str = ""
+    feedback_per_hour: int = 5
+
     @property
     def cookie_secure(self) -> bool:
         return self.environment not in ("dev", "test")

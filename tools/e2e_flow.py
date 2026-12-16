@@ -2,7 +2,7 @@
 # потом python tools/e2e_flow.py. Нужны playwright и Chrome; путь к Chrome — CHROME или /usr/bin/google-chrome.
 # Код выхода 1, если есть хоть один FAIL или ошибка в консоли браузера — так скрипт работает в CI.
 """Сквозная проверка: интерфейс работает через настоящий сервер «Ступеней»."""
-import asyncio, json, urllib.request
+import asyncio, json, os, urllib.request
 from playwright.async_api import async_playwright
 BASE='http://127.0.0.1:8090'
 import time
@@ -76,6 +76,11 @@ async def main():
         await pg.locator('.padd[data-k=easy] input').fill('объяснять сложное просто');await pg.press('.padd[data-k=easy] input','Enter');await pg.wait_for_timeout(800)
         ok('объяснять сложное просто' in await pg.inner_text('#profileView'),'пункт профиля добавлен вручную')
         await pg.screenshot(path='shots/e2e_profile.png',full_page=False)
+        # обратная связь (#26)
+        await pg.select_option('#fbKind','idea');await pg.fill('#fbText','Хочу выгрузку задач в календарь');await pg.click('#fbGo');await pg.wait_for_timeout(800)
+        mails=json.loads(urllib.request.urlopen(BASE+'/__test/mails').read())
+        ok('Спасибо' in await pg.inner_text('#fbMsg') and mails and mails[-1]['to']==os.environ.get('FEEDBACK_TO') and mails[-1]['reply_to']==EMAIL,'отзыв отправлен и пришёл автору')
+        await pg.locator('#fbBox').screenshot(path='shots/e2e_feedback.png')
         await pg.click('[data-act=home]');await pg.wait_for_timeout(300)
         # выход
         await pg.click('[data-act=profile]');await pg.click('#logoutBtn');await pg.wait_for_timeout(1200)

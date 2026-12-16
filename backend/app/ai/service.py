@@ -86,6 +86,19 @@ class DbLog:
         self.engine = engine
 
     def write(self, rec: RequestRecord) -> None:
+        # в лог — только цифры: ни текста запроса, ни ответа модели, ни id пользователя
+        log.info(
+            "ai_request",
+            extra={
+                "agent": rec.agent.value,
+                "model": rec.model,
+                "latency_ms": rec.latency_ms,
+                "input_tokens": rec.input_tokens,
+                "output_tokens": rec.output_tokens,
+                "parsed_ok": rec.parsed_ok,
+                "retried": rec.retried,
+            },
+        )
         try:
             with self.engine.begin() as c:
                 c.execute(

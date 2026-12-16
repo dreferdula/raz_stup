@@ -80,6 +80,7 @@ jobs:
       ENVIRONMENT: test
       APP_URL: http://127.0.0.1:8090
       CHROME: /usr/bin/google-chrome
+      FEEDBACK_TO: author@example.com
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -98,7 +99,7 @@ jobs:
           python tools/e2e_server.py 8090 > e2e_server.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8090/health && exit 0; sleep 1; done
           cat e2e_server.log; exit 1
-      - name: 21 шаг в Chrome
+      - name: Основной сценарий в Chrome (22 шага)
         run: python tools/e2e_flow.py
       - name: Проверка XSS — «ИИ» подмешивает HTML в каждую строку ответа
         # отдельный сервер на своём порту: не зависит от остановки первого
@@ -144,6 +145,20 @@ jobs:
           curl -sf http://localhost:8000/ | grep -q '<title>Ступени'
           ! curl -sf http://localhost:8000/ | grep -q 'опытный стратег'
           test "$(docker compose exec -T app id -u)" != "0"
+      - name: Бэкап и восстановление
+        run: |
+          # данные → копия → данные удалены → восстановление → данные на месте
+          docker compose exec -T db psql -U stupeni -qc "INSERT INTO users(email) VALUES ('backup-check@example.com')"
+          docker compose exec -T backup backup.sh
+          for i in $(seq 1 8); do sleep 1; docker compose exec -T backup backup.sh > /dev/null; done
+          n=$(docker compose exec -T backup sh -c 'ls /backups/stupeni-*.dump | wc -l')
+          echo "Копий хранится: $n"; test "$n" -eq 7
+          docker compose exec -T db psql -U stupeni -qc "DELETE FROM users"
+          docker compose stop app
+          docker compose exec -T backup restore.sh latest
+          docker compose start app
+          test "$(docker compose exec -T db psql -U stupeni -tAc "SELECT email FROM users")" = "backup-check@example.com"
+          echo "Восстановление из копии: данные на месте"
       - name: Логи контейнеров
         if: always()
         run: docker compose logs --no-color; docker compose down -v

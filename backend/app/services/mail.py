@@ -2,6 +2,7 @@
 ConsoleMailer — печать ссылки в лог для разработки, MemoryMailer — для тестов.
 """
 
+import html
 import logging
 from dataclasses import dataclass
 from typing import Protocol
@@ -23,6 +24,7 @@ class Mail:
     subject: str
     html: str
     text: str
+    reply_to: str | None = None
 
 
 class Mailer(Protocol):
@@ -47,6 +49,7 @@ class ResendMailer:
                     "subject": mail.subject,
                     "html": mail.html,
                     "text": mail.text,
+                    **({"reply_to": mail.reply_to} if mail.reply_to else {}),
                 },
             )
         except httpx.HTTPError as e:
@@ -96,3 +99,18 @@ padding:14px 24px;border-radius:12px;font-size:16px">Войти</a>
 <p style="font-size:14px;line-height:1.5;color:#6b7080;margin:24px 0 0">Ссылка работает {minutes} минут и только
 один раз. Если вы не пытались войти, просто проигнорируйте это письмо.</p></div>"""
     return Mail(to, "Вход в «Ступени»", html, text)
+
+
+FEEDBACK_KINDS = {"bug": "ошибка", "idea": "идея", "other": "другое"}
+
+
+def feedback_mail(to: str, from_email: str, kind: str, message: str, feedback_id: int) -> Mail:
+    """Письмо автору с отзывом. Текст отзыва экранируется: это ввод пользователя, а письмо — HTML."""
+    label = FEEDBACK_KINDS.get(kind, kind)
+    text = f"Отзыв №{feedback_id} ({label}) от {from_email}\n\n{message}\n\nОтветить можно прямо на это письмо."
+    body = html.escape(message).replace("\n", "<br>")
+    html_part = f"""<div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:560px;
+padding:24px;color:#1b1d2b"><p style="font-size:14px;color:#6b7080;margin:0 0 12px">Ступени · отзыв №{feedback_id}
+· {html.escape(label)} · {html.escape(from_email)}</p>
+<p style="font-size:16px;line-height:1.5;margin:0">{body}</p></div>"""
+    return Mail(to, f"Ступени: {label} от пользователя", html_part, text, reply_to=from_email)

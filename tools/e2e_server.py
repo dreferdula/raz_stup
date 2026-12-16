@@ -19,6 +19,7 @@ from app.ai.llm import Completion  # noqa: E402
 from app.ai.service import AIService, DbLog  # noqa: E402
 from app.db import get_engine  # noqa: E402
 from app.main import create_app  # noqa: E402
+from app.api.feedback import mailer_or_none  # noqa: E402
 from app.services.mail import MemoryMailer, get_mailer  # noqa: E402
 
 STRATS = {"warning": "", "strategies": [
@@ -92,12 +93,18 @@ mailer = MemoryMailer()
 app = create_app()
 app.dependency_overrides[get_ai_service] = lambda: AIService(SmartFake(), DbLog(get_engine()))
 app.dependency_overrides[get_mailer] = lambda: mailer
+app.dependency_overrides[mailer_or_none] = lambda: mailer
 
 
 @app.get("/__test/mail")
 def last_mail() -> dict:
     m = mailer.sent[-1]
     return {"to": m.to, "link": next(w for w in m.text.split() if w.startswith("http"))}
+
+
+@app.get("/__test/mails")
+def all_mails() -> list[dict]:
+    return [{"to": m.to, "subject": m.subject, "reply_to": m.reply_to} for m in mailer.sent]
 
 
 if __name__ == "__main__":
