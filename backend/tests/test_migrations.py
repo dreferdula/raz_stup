@@ -36,6 +36,7 @@ EXPECTED_TABLES = {
     "ai_requests",
     "subscriptions",
     "sessions",
+    "feedback",
 }
 
 
@@ -146,6 +147,7 @@ def test_deleting_user_removes_data_in_every_table(migrated):
         q("INSERT INTO task_completions(task_id, done_on, xp) VALUES (:t, current_date, 10)", t=tid)
         q("INSERT INTO chat_messages(goal_id, role, text) VALUES (:g, 'user', 'привет')", g=gid)
         q("INSERT INTO game_state(user_id, xp) VALUES (:u, 10)", u=uid)
+        q("INSERT INTO feedback(user_id, kind, text) VALUES (:u, 'idea', 'добавьте тёмную тему')", u=uid)
         q("INSERT INTO achievements(user_id, code) VALUES (:u, 'first')", u=uid)
         q("INSERT INTO alerts(user_id, code) VALUES (:u, 'stuck-x-2')", u=uid)
         q("INSERT INTO ai_requests(user_id, agent, model, parsed_ok) VALUES (:u, 'strategist', 'm', true)", u=uid)

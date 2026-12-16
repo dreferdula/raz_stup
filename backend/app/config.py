@@ -41,6 +41,10 @@ class Settings(BaseSettings):
     # (нагрузочный тест, docs/load-test.md).
     threadpool_size: int = 200
 
+    # обратная связь (задача #26): куда присылать письма с отзывами; пусто — только сохранять в базе
+    feedback_to: str = ""
+    feedback_per_hour: int = 5
+
     @property
     def cookie_secure(self) -> bool:
         return self.environment not in ("dev", "test")

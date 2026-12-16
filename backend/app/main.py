@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from app.ai.llm import AIUnavailable
 from app.ai.service import AIBadOutput, AILimitExceeded
-from app.api import auth, game, goals, health, plan, profile
+from app.api import auth, feedback, game, goals, health, plan, profile
 from app.config import get_settings
 from app.security import SecurityHeaders
 
@@ -40,6 +40,7 @@ def create_app() -> FastAPI:
     app.include_router(plan.router)
     app.include_router(profile.router)
     app.include_router(game.router)
+    app.include_router(feedback.router)
 
     @app.exception_handler(AIUnavailable)
     def ai_unavailable(_: Request, exc: AIUnavailable) -> JSONResponse:
