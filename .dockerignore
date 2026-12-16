@@ -13,3 +13,5 @@ shots
 docs
 db
 backend/tests
+backups
+load
