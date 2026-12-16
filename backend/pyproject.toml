@@ -16,6 +16,7 @@ dependencies = [
     "alembic>=1.13",
     "anthropic>=0.40",
     "httpx>=0.27",
+    "sentry-sdk[fastapi]>=2.0",
 ]
 
 [project.optional-dependencies]
