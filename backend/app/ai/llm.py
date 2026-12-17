@@ -28,6 +28,7 @@ class Completion:
     input_tokens: int
     output_tokens: int
     stop_reason: str = "end_turn"  # max_tokens — ответ обрезан по лимиту длины
+    thinking_tokens: int = 0  # из них — размышления модели перед ответом (у Haiku 5.5 включены по умолчанию)
 
 
 class LLM(Protocol):
@@ -35,7 +36,7 @@ class LLM(Protocol):
 
 
 class AnthropicLLM:
-    def __init__(self, client=None, timeout_s: float = 90.0):
+    def __init__(self, client=None, timeout_s: float = 90.0, effort: str | None = None):
         if client is None:
             key = get_settings().anthropic_api_key.get_secret_value()
             if not key:
@@ -45,22 +46,33 @@ class AnthropicLLM:
             # SDK сам повторяет запрос при 429, 5xx и обрывах сети (2 раза, с паузой)
             client = anthropic.Anthropic(api_key=key, timeout=timeout_s, max_retries=2)
         self._client = client
+        self.effort = get_settings().ai_effort.strip() if effort is None else effort
 
     def complete(self, *, model: str, system: str, messages: list[Message], max_tokens: int) -> Completion:
         import anthropic
 
         try:
+            extra = {"extra_body": {"output_config": {"effort": self.effort}}} if self.effort else {}
             resp = self._client.messages.create(
                 model=model,
                 max_tokens=max_tokens,
                 system=system,
                 messages=[{"role": m.role, "content": m.content} for m in messages],
+                **extra,
             )
         except anthropic.APIError as e:
             raise AIUnavailable(type(e).__name__) from e
         text = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
+        details = getattr(resp.usage, "output_tokens_details", None)
+        thinking = getattr(details, "thinking_tokens", None) if details is not None else None
+        if thinking is None and isinstance(details, dict):
+            thinking = details.get("thinking_tokens")
         return Completion(
-            text, resp.usage.input_tokens, resp.usage.output_tokens, getattr(resp, "stop_reason", None) or "end_turn"
+            text,
+            resp.usage.input_tokens,
+            resp.usage.output_tokens,
+            getattr(resp, "stop_reason", None) or "end_turn",
+            int(thinking or 0),
         )
 
 
