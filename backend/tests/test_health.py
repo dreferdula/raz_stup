@@ -54,3 +54,16 @@ def test_threadpool_is_widened_for_slow_ai_calls(settings_env):
     with TestClient(app) as c:
         c.get("/__pool")
     assert seen["tokens"] == 123
+
+
+def test_api_docs_open():
+    """Задача #27: описание API открывается и содержит все группы эндпоинтов."""
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    c = TestClient(create_app())
+    assert c.get("/docs").status_code == 200 and "swagger" in c.get("/docs").text.lower()
+    paths = c.get("/openapi.json").json()["paths"]
+    for p in ("/api/goals", "/api/goals/{goal_id}/plan", "/api/profile", "/api/game", "/api/auth/request"):
+        assert p in paths, p

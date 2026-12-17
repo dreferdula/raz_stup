@@ -114,6 +114,18 @@ psql -d stupeni -f db/test_schema.sql   # тестовые данные и пр�
 Ключи Claude API и Resend хранятся только в `.env` на сервере и в GitHub Secrets.
 В репозиторий они не попадают: `.env` в `.gitignore`, шаблон — `.env.example`.
 
+## Документация
+
+| Документ | Для кого |
+|---|---|
+| [docs/user-guide.md](docs/user-guide.md) | Пользователь: как пользоваться приложением |
+| [docs/runbook.md](docs/runbook.md) | Тот, кто держит сервер: запуск, обновление, откат, бэкапы, логи, что делать при сбоях |
+| `/docs` на сервере | Разработчик: описание API (OpenAPI, Swagger) |
+| [docs/workflow.md](docs/workflow.md) | Процесс разработки: ветки, PR, CI |
+| [docs/security.md](docs/security.md) | Проверка безопасности по OWASP |
+| [docs/load-test.md](docs/load-test.md) | Нагрузочный тест |
+| [docs/usability-test.md](docs/usability-test.md) | Юзабилити-тест: задания и анкета |
+
 ## Статус
 
 | Этап | Статус |
