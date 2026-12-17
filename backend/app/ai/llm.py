@@ -32,7 +32,9 @@ class Completion:
 
 
 class LLM(Protocol):
-    def complete(self, *, model: str, system: str, messages: list[Message], max_tokens: int) -> Completion: ...
+    def complete(
+        self, *, model: str, system: str, messages: list[Message], max_tokens: int, effort: str | None = None
+    ) -> Completion: ...
 
 
 class AnthropicLLM:
@@ -48,11 +50,15 @@ class AnthropicLLM:
         self._client = client
         self.effort = get_settings().ai_effort.strip() if effort is None else effort
 
-    def complete(self, *, model: str, system: str, messages: list[Message], max_tokens: int) -> Completion:
+    def complete(
+        self, *, model: str, system: str, messages: list[Message], max_tokens: int, effort: str | None = None
+    ) -> Completion:
         import anthropic
 
         try:
-            extra = {"extra_body": {"output_config": {"effort": self.effort}}} if self.effort else {}
+            # AI_EFFORT из .env — для опытов, перекрывает всё; иначе уровень агента; иначе — по умолчанию модели
+            level = self.effort or effort
+            extra = {"extra_body": {"output_config": {"effort": level}}} if level else {}
             resp = self._client.messages.create(
                 model=model,
                 max_tokens=max_tokens,
@@ -83,8 +89,12 @@ class FakeLLM:
         self.replies = deque(replies)
         self.calls: list[dict] = []
 
-    def complete(self, *, model: str, system: str, messages: list[Message], max_tokens: int) -> Completion:
-        self.calls.append({"model": model, "system": system, "messages": list(messages), "max_tokens": max_tokens})
+    def complete(
+        self, *, model: str, system: str, messages: list[Message], max_tokens: int, effort: str | None = None
+    ) -> Completion:
+        self.calls.append(
+            {"model": model, "system": system, "messages": list(messages), "max_tokens": max_tokens, "effort": effort}
+        )
         reply = self.replies.popleft()
         if isinstance(reply, Exception):
             raise reply

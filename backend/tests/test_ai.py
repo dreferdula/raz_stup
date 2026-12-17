@@ -285,6 +285,10 @@ def test_effort_and_thinking_tokens_via_real_client_shape():
     assert (out.text, out.output_tokens, out.thinking_tokens) == ("{}", 500, 420)
     AnthropicLLM(client, effort="").complete(model="m", system="s", messages=[], max_tokens=100)
     assert "extra_body" not in calls[1]
+    AnthropicLLM(client, effort="").complete(model="m", system="s", messages=[], max_tokens=100, effort="low")
+    assert calls[2]["extra_body"] == {"output_config": {"effort": "low"}}  # уровень агента
+    AnthropicLLM(client, effort="high").complete(model="m", system="s", messages=[], max_tokens=100, effort="low")
+    assert calls[3]["extra_body"] == {"output_config": {"effort": "high"}}  # AI_EFFORT перекрывает
 
 
 def test_planner_prompt_keeps_detailed_tasks():

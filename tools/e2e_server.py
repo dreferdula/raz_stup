@@ -65,7 +65,7 @@ def poison(v, key=""):
 class SmartFake:
     """Отвечает по первому предложению промпта, как настоящая модель отвечала бы по схеме."""
 
-    def complete(self, *, model, system, messages, max_tokens):
+    def complete(self, *, model, system, messages, max_tokens, effort=None):
         # E2E_AI_DELAY=3 — «модель» думает 3 секунды, как настоящая (для нагрузочного теста)
         time.sleep(float(os.environ.get("E2E_AI_DELAY", "0")))
         p = messages[0].content

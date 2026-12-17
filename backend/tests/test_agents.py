@@ -294,3 +294,15 @@ def test_every_agent_leaves_room_for_thinking():
     )
     agents.strategist(ai, GOAL, None, WHO)
     assert llm.calls[0]["max_tokens"] == 10000
+
+
+def test_effort_per_agent_passed_to_model():
+    """Уровень размышлений задаётся у агента; пока у Стратега и Планировщика — по умолчанию модели."""
+    ai, llm = ai_with(
+        {"warning": "", "strategies": [{"name": "А", "idea": "и", "stages": ["э"], "weeks": 4, "load": 2, "score": 7}]}
+    )
+    agents.strategist(ai, GOAL, None, WHO)
+    assert llm.calls[0]["effort"] is None
+    ai, llm = ai_with({"summary": "п", "stages": [{"title": "Э", "tasks": [{"title": "Т"}]}]})
+    agents.planner(ai, GOAL, StrategyBrief("n", "i", []), None, WHO)
+    assert llm.calls[0]["effort"] is None
