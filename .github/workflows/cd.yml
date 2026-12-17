@@ -36,7 +36,7 @@ jobs:
     outputs:
       version: ${{ steps.ver.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           # тот коммит, который прошёл CI, а не последний на момент запуска
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
@@ -48,18 +48,18 @@ jobs:
           echo "version=$(date -u +%Y.%m.%d)-${{ github.run_number }}" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
 
       - name: Вход в ghcr.io
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }} # отдельные секреты не нужны
 
       - name: Сборка и публикация (amd64 + arm64)
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/amd64,linux/arm64
@@ -91,7 +91,7 @@ jobs:
           --health-cmd "pg_isready -U stupeni" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - name: Вход в ghcr.io
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -115,3 +115,8 @@ jobs:
           grep -q '"db":"ok"' ready.json
           echo "### Поставлена версия ${{ needs.publish.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
           echo "Установить: docker pull ${IMAGE}:${{ needs.publish.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Остановить проверочный контейнер
+        # иначе GitHub не может убрать сеть служебной базы: предупреждение «Docker network rm failed»
+        if: always()
+        run: docker rm -f app || true

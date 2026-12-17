@@ -20,8 +20,8 @@ jobs:
     name: Линтер (ruff)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: pip install "ruff>=0.6"
@@ -49,14 +49,14 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
           cache: pip
           cache-dependency-path: backend/pyproject.toml
       # Node нужен для сверки планировщика и оценки чёткости ответов с кодом прототипа
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: "22"
       - run: pip install -e ".[dev]"
@@ -82,8 +82,8 @@ jobs:
       CHROME: /usr/bin/google-chrome
       FEEDBACK_TO: author@example.com
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -97,7 +97,7 @@ jobs:
       - name: Запуск сервера с заглушками ИИ и почты
         run: |
           python tools/e2e_server.py 8090 > e2e_server.log 2>&1 &
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8090/health && exit 0; sleep 1; done
+          for _ in $(seq 1 30); do curl -sf http://127.0.0.1:8090/health && exit 0; sleep 1; done
           cat e2e_server.log; exit 1
       - name: Основной сценарий в Chrome (22 шага)
         run: python tools/e2e_flow.py
@@ -108,12 +108,12 @@ jobs:
           E2E_BASE: http://127.0.0.1:8091
         run: |
           E2E_XSS=1 python tools/e2e_server.py 8091 > e2e_xss_server.log 2>&1 &
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8091/health > /dev/null && break; sleep 1; done
+          for _ in $(seq 1 30); do curl -sf http://127.0.0.1:8091/health > /dev/null && break; sleep 1; done
           curl -sf http://127.0.0.1:8091/health > /dev/null || { cat e2e_xss_server.log; exit 1; }
           python tools/e2e_xss.py
       - name: Скриншоты и лог сервера
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: e2e
           path: |
@@ -126,7 +126,7 @@ jobs:
     name: Docker-образ и compose
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Сборка образа
         run: docker build -t stupeni:ci .
       - name: Образ меньше 250 МБ и запускается не от root
@@ -141,16 +141,18 @@ jobs:
         run: |
           docker compose up -d --build --wait --wait-timeout 180
           curl -sf http://localhost:8000/health
-          curl -sf http://localhost:8000/ready | grep -q '"db":"ok"'
-          curl -sf http://localhost:8000/ | grep -q '<title>Ступени'
-          ! curl -sf http://localhost:8000/ | grep -q 'опытный стратег'
+          # ответы — в переменные: «curl | grep -q» при pipefail иногда падает сам по себе,
+          # а «! команда» не останавливает шаг — проверка «промптов в странице нет» раньше не срабатывала бы
+          ready="$(curl -sf http://localhost:8000/ready)"; grep -q '"db":"ok"' <<<"$ready"
+          page="$(curl -sf http://localhost:8000/)"; grep -q '<title>Ступени' <<<"$page"
+          if grep -q 'опытный стратег' <<<"$page"; then echo "В странице остались промпты"; exit 1; fi
           test "$(docker compose exec -T app id -u)" != "0"
       - name: Бэкап и восстановление
         run: |
           # данные → копия → данные удалены → восстановление → данные на месте
           docker compose exec -T db psql -U stupeni -qc "INSERT INTO users(email) VALUES ('backup-check@example.com')"
           docker compose exec -T backup backup.sh
-          for i in $(seq 1 8); do sleep 1; docker compose exec -T backup backup.sh > /dev/null; done
+          for _ in $(seq 1 8); do sleep 1; docker compose exec -T backup backup.sh > /dev/null; done
           n=$(docker compose exec -T backup sh -c 'ls /backups/stupeni-*.dump | wc -l')
           echo "Копий хранится: $n"; test "$n" -eq 7
           docker compose exec -T db psql -U stupeni -qc "DELETE FROM users"
