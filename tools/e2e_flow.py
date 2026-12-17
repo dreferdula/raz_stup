@@ -95,7 +95,10 @@ async def main():
         await pg.locator('#fbBox').screenshot(path='shots/e2e_feedback.png')
         await pg.click('[data-act=home]');await pg.wait_for_timeout(300)
         # переключатель целей: вторая цель, переключение, удаление не текущей цели
+        ok('Сегодня' in await pg.inner_text('#daysPane'),'у цели с планом — расписание по дням')
         await pg.click('[data-act=compose]');await pg.wait_for_timeout(200)
+        ok('Здесь появится расписание' in await pg.inner_text('#daysPane') and 'Сегодня' not in await pg.inner_text('#daysPane'),'новая цель: расписание прошлой цели скрыто')
+        ok(await pg.locator('#chatIn').is_disabled() and await pg.inner_text('#gswT')=='Новая цель','новая цель: помощник выключен, в переключателе «Новая цель»')
         await pg.fill('#gGoal','Выучить 300 английских слов к экзамену по деловому английскому')
         await pg.fill('.qty[data-q=weeks] .qn','4 недели');await pg.press('.qty[data-q=weeks] .qn','Tab')
         await pg.click('#gGo');await pg.wait_for_timeout(1500)
@@ -107,6 +110,7 @@ async def main():
         await pg.locator('#gswPop .gpick',has_text='Найти первых 5').click();await pg.wait_for_timeout(1200)
         ok('Найти первых 5' in await pg.inner_text('#gswT') and await pg.locator('#gswPop').is_hidden(),'переключение по клику, список закрылся')
         ok(await pg.locator('#planView .tt').count()>=4,'план первой цели на месте')
+        ok('Сегодня' in await pg.inner_text('#daysPane') and not await pg.locator('#chatIn').is_disabled(),'вернулись к цели — расписание и помощник снова её')
         await pg.click('#gswBtn');await pg.wait_for_timeout(150)
         await pg.locator('#gswPop .gi',has_text='Выучить 300').locator('[data-act=gdel]').click();await pg.wait_for_timeout(150)
         ok(await pg.locator('#gswPop .gdc').count()==1,'удаление спрашивает подтверждение')
