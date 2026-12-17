@@ -2,12 +2,8 @@
 отметить выполнение, план по дням.
 """
 
-import json
-import logging
 import math
-import queue
-import threading
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, timedelta
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -20,11 +16,11 @@ from sqlalchemy import Engine, text
 from app.ai import agents
 from app.ai.context import GoalContext
 from app.ai.deps import get_ai_service
-from app.ai.llm import AIUnavailable
-from app.ai.service import AIBadOutput, AILimitExceeded, AIService
+from app.ai.service import AIService
 from app.ai.stream_json import PlanStream
 from app.api.deps import CurrentUser, current_user, engine, user_today
 from app.api.game import CheckOut, run_check
+from app.api.streaming import stream_ai
 from app.repo import chat as chat_repo
 from app.repo import game as game_repo
 from app.repo import goals as goals_repo
@@ -33,7 +29,6 @@ from app.repo.profile import load_profile
 from app.services import scheduler as sch
 
 router = APIRouter(tags=["план"])
-log = logging.getLogger(__name__)
 User = Annotated[CurrentUser, Depends(current_user)]
 Eng = Annotated[Engine, Depends(engine)]
 AI = Annotated[AIService, Depends(get_ai_service)]
@@ -212,26 +207,6 @@ def build_plan(goal_id: UUID, user: User, eng: Eng, ai: AI) -> dict:
     return _plan_out(eng, _goal(eng, user, goal_id))
 
 
-def _ai_error(exc: Exception) -> dict:
-    """Ошибка ИИ → событие потока; тексты те же, что у обработчиков ошибок в main.py."""
-    if isinstance(exc, AILimitExceeded):
-        reset = (datetime.now(UTC) + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
-        detail = (
-            f"На сегодня запросы к ИИ закончились: бесплатно доступно {exc.limit} в день. "
-            "Завтра лимит обновится, а план и отметки работают и без ИИ."
-            if exc.tier != "pro"
-            else f"Сегодня уже {exc.limit} запросов к ИИ — это наш защитный предел. Завтра он обновится."
-        )
-        return {"type": "error", "status": 429, "detail": detail, "reset_at": reset.isoformat()}
-    if isinstance(exc, AIUnavailable):
-        return {"type": "error", "status": 503, "detail": "ИИ временно недоступен, попробуйте через минуту"}
-    if isinstance(exc, AIBadOutput):
-        return {"type": "error", "status": 502, "detail": "ИИ ответил некорректно, попробуйте ещё раз"}
-    if isinstance(exc, HTTPException):
-        return {"type": "error", "status": exc.status_code, "detail": str(exc.detail)}
-    return {"type": "error", "status": 500, "detail": "Не получилось построить план. Попробуйте ещё раз."}
-
-
 @router.post("/api/goals/{goal_id}/plan/stream", status_code=status.HTTP_200_OK)
 def build_plan_stream(goal_id: UUID, user: User, eng: Eng, ai: AI) -> StreamingResponse:
     """То же, что POST /plan, но этапы приходят по мере готовности — строки JSON (NDJSON).
@@ -250,52 +225,25 @@ def build_plan_stream(goal_id: UUID, user: User, eng: Eng, ai: AI) -> StreamingR
         s = next(x for x in goals_repo.strategies(c, goal_id) if x["id"] == goal["chosen_strategy_id"])
         profile = load_profile(c, user.id)
 
-    events: queue.Queue = queue.Queue()
-    parser = PlanStream()
+    def work(on_text, on_retry) -> dict:
+        out = agents.planner(
+            ai,
+            _ctx(goal),
+            agents.StrategyBrief(s["name"], s["idea"], s["stages"]),
+            profile,
+            agents.Caller(user.id, user.tier),
+            on_text=on_text,
+            on_retry=on_retry,
+        )
+        with eng.begin() as c:
+            if repo.has_plan(c, goal_id):
+                raise HTTPException(status.HTTP_409_CONFLICT, "План уже построен")
+            repo.save_plan(c, goal_id, out)
+        plan = PlanOut.model_validate(_plan_out(eng, _goal(eng, user, goal_id)))
+        return {"type": "done", "plan": jsonable_encoder(plan)}
 
-    def on_text(chunk: str) -> None:
-        for ev in parser.feed(chunk):
-            events.put(ev)
-
-    def on_retry() -> None:
-        parser.reset()
-        events.put({"type": "reset"})
-
-    def work() -> None:
-        # ИИ отвечает в отдельном потоке, а ответ сервера читает события из очереди — так этапы
-        # уходят в браузер, не дожидаясь конца. Транзакция с базой — только после ответа ИИ.
-        try:
-            out = agents.planner(
-                ai,
-                _ctx(goal),
-                agents.StrategyBrief(s["name"], s["idea"], s["stages"]),
-                profile,
-                agents.Caller(user.id, user.tier),
-                on_text=on_text,
-                on_retry=on_retry,
-            )
-            with eng.begin() as c:
-                if repo.has_plan(c, goal_id):
-                    raise HTTPException(status.HTTP_409_CONFLICT, "План уже построен")
-                repo.save_plan(c, goal_id, out)
-            plan = PlanOut.model_validate(_plan_out(eng, _goal(eng, user, goal_id)))
-            events.put({"type": "done", "plan": jsonable_encoder(plan)})
-        except (AIUnavailable, AILimitExceeded, AIBadOutput, HTTPException) as e:
-            events.put(_ai_error(e))
-        except Exception as e:  # noqa: BLE001 — поток не должен падать молча: браузер ждёт ответа
-            log.exception("plan_stream_failed")
-            events.put(_ai_error(e))
-        finally:
-            events.put(None)
-
-    threading.Thread(target=work, name="plan-stream", daemon=True).start()
-
-    def body():
-        while (ev := events.get()) is not None:
-            yield json.dumps(ev, ensure_ascii=False) + "\n"
-
-    return StreamingResponse(
-        body(), media_type="application/x-ndjson", headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"}
+    return stream_ai(
+        PlanStream(), work, name="plan_stream", fallback="Не получилось построить план. Попробуйте ещё раз."
     )
 
 

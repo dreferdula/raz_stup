@@ -34,7 +34,13 @@ async def main():
         # новая цель
         await pg.fill('#gGoal','Найти первых 5 клиентов для ИИ-агентства');
         await pg.fill('.qty[data-q=weeks] .qn','10 недель');await pg.press('.qty[data-q=weeks] .qn','Tab')
-        await pg.click('#gGo');await pg.wait_for_timeout(1500)
+        await pg.evaluate("""()=>{window.__sp={box:0,cards:0};new MutationObserver(()=>{
+          if(document.querySelector('#spvBox'))window.__sp.box=1;
+          window.__sp.cards=Math.max(window.__sp.cards,document.querySelectorAll('#spvRow .sc.spv').length)
+        }).observe(document.body,{childList:true,subtree:true})}""")
+        await pg.click('#gGo');await pg.wait_for_selector('[data-act=choose]',timeout=15000);await pg.wait_for_timeout(200)
+        sp=await pg.evaluate('window.__sp')
+        ok(sp['box']==1 and sp['cards']>=3,f"стратегии появлялись по одной, пока ИИ писал: {sp['cards']}")
         n=await pg.locator('[data-act=choose]').count();ok(n==3,f'стратегии с сервера: {n}')
         await pg.screenshot(path='shots/e2e_strats.png')
         # план приходит потоком: окно «Строю план», этапы по одному, потом готовый план.
@@ -112,7 +118,7 @@ async def main():
         ok(await pg.locator('#chatIn').is_disabled() and await pg.inner_text('#gswT')=='Новая цель','новая цель: помощник выключен, в переключателе «Новая цель»')
         await pg.fill('#gGoal','Выучить 300 английских слов к экзамену по деловому английскому')
         await pg.fill('.qty[data-q=weeks] .qn','4 недели');await pg.press('.qty[data-q=weeks] .qn','Tab')
-        await pg.click('#gGo');await pg.wait_for_timeout(1500)
+        await pg.click('#gGo');await pg.wait_for_selector('[data-act=choose]',timeout=15000);await pg.wait_for_timeout(200)
         ok('Выучить 300' in await pg.inner_text('#gswT'),'новая цель — в переключателе')
         await pg.click('#gswBtn');await pg.wait_for_timeout(200)
         n=await pg.locator('#gswPop .gpick').count();ok(n>=2,f'в списке целей: {n}')
