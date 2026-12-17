@@ -219,3 +219,26 @@ def test_ai_errors_become_clear_http_answers(exc, code):
     assert r.status_code == code
     assert "ИИ" in r.json()["detail"]
     assert "timeout" not in r.text and "score" not in r.text  # детали ошибки наружу не уходят
+
+
+def test_retry_reason_is_logged_without_model_text(caplog):
+    """Почему был повтор — видно в логе: причина и цифры, но не текст ответа модели."""
+    ai, _, _ = make(['{"strategies": [{"name": "секретный текст"', GOOD])
+    with caplog.at_level("WARNING", logger="app.ai.service"):
+        ai.run(Agent.strategist, system="s", prompt="цель", schema=Strategies, max_tokens=4000)
+    rec = next(r for r in caplog.records if r.getMessage() == "ai_retry")
+    assert rec.agent == "strategist" and rec.max_tokens == 4000 and rec.stop_reason == "end_turn"
+    assert "JSON" in rec.reason
+    assert "секретный" not in str(vars(rec))
+
+
+def test_text_log_format_shows_fields():
+    import logging
+
+    from app.observability import TextFormatter
+
+    r = logging.makeLogRecord(
+        {"msg": "ai_request", "levelname": "INFO", "name": "x", "agent": "planner", "latency_ms": 50100}
+    )
+    line = TextFormatter().format(r)
+    assert line.endswith("ai_request agent=planner latency_ms=50100")
