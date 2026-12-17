@@ -1,0 +1,117 @@
+# CD «Ступеней» — непрерывная поставка (Continuous Delivery).
+# После каждого зелёного CI в main собирается Docker-образ и публикуется в GitHub Container Registry:
+#   ghcr.io/dreferdula/raz_stup:latest           — последняя проверенная версия
+#   ghcr.io/dreferdula/raz_stup:2026.12.17-42    — версия по дате и номеру сборки (для отката)
+#   ghcr.io/dreferdula/raz_stup:sha-1a2b3c4      — точный коммит
+# Образ собирается под amd64 (серверы) и arm64 (Mac на Apple Silicon, ARM-серверы).
+# После публикации образ скачивается и запускается с PostgreSQL: проверяются /health и /ready.
+# Как поставить или откатить версию — docs/runbook.md, раздел «Установка готовой версии».
+name: CD
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch: # ручной запуск из вкладки Actions — например, пересобрать после сбоя реестра
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: cd-main
+  cancel-in-progress: false # поставки не обрываем: каждая версия должна дойти до реестра
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  publish:
+    name: Образ в ghcr.io
+    # только после успешного CI именно для push в main (не для PR)
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # тот коммит, который прошёл CI, а не последний на момент запуска
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Номер версии
+        id: ver
+        run: |
+          sha="$(git rev-parse --short=7 HEAD)"
+          echo "version=$(date -u +%Y.%m.%d)-${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Вход в ghcr.io
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }} # отдельные секреты не нужны
+
+      - name: Сборка и публикация (amd64 + arm64)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: APP_VERSION=${{ steps.ver.outputs.version }}
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ steps.ver.outputs.version }}
+            ${{ env.IMAGE }}:sha-${{ steps.ver.outputs.sha }}
+          labels: |
+            org.opencontainers.image.version=${{ steps.ver.outputs.version }}
+            org.opencontainers.image.revision=${{ github.event.workflow_run.head_sha || github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  verify:
+    name: Проверка опубликованного образа
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      db:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: stupeni
+          POSTGRES_PASSWORD: stupeni
+          POSTGRES_DB: stupeni
+        options: >-
+          --health-cmd "pg_isready -U stupeni" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - name: Вход в ghcr.io
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Скачать и запустить ровно ту версию, что опубликована
+        run: |
+          img="${IMAGE}:${{ needs.publish.outputs.version }}"
+          docker pull "$img"
+          docker run -d --name app --network "${{ job.services.db.network }}" -p 8000:8000 \
+            -e DATABASE_URL=postgresql+psycopg://stupeni:stupeni@db:5432/stupeni \
+            -e ENVIRONMENT=production -e APP_URL=http://localhost:8000 "$img"
+          for _ in $(seq 1 30); do curl -fsS localhost:8000/ready >/dev/null && break; sleep 2; done
+          docker logs app | tail -20
+
+      - name: /health показывает эту версию, /ready видит базу
+        run: |
+          curl -fsS localhost:8000/health | tee health.json
+          curl -fsS localhost:8000/ready | tee ready.json
+          grep -q '"version":"${{ needs.publish.outputs.version }}"' health.json
+          grep -q '"db":"ok"' ready.json
+          echo "### Поставлена версия ${{ needs.publish.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Установить: docker pull ${IMAGE}:${{ needs.publish.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
