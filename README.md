@@ -28,10 +28,20 @@
 | Сервер | Python 3.12, FastAPI, Pydantic, SQLAlchemy Core, psycopg 3 |
 | ИИ | Claude API: Sonnet 5.5 для стратегий, Haiku 5.5 для мелких запросов |
 | База | PostgreSQL 16, миграции Alembic (`db/schema.sql`) |
-| Тесты | pytest, Playwright; Locust — на вехе M2 |
-| Поставка | Docker, docker-compose, GitHub Actions — на вехе M3 |
+| Тесты | pytest, Playwright, Locust |
+| Поставка | Docker, docker-compose, GitHub Actions; бэкапы, логи, Sentry |
 
 ## Запуск целиком на своём компьютере (macOS)
+
+Одной командой — ставит PostgreSQL 16 и Python 3.12, создаёт базу, откроет `.env` для ключей и запустит сервер.
+Повторный запуск той же командой только обновляет таблицы и интерфейс:
+
+```bash
+git clone https://github.com/dreferdula/raz_stup.git && cd raz_stup
+bash tools/mac_start.sh
+```
+
+То же вручную:
 
 ```bash
 brew install postgresql@16 && brew services start postgresql@16
@@ -94,8 +104,8 @@ backend/
                    схемы ответов (Pydantic), повтор, журнал ai_requests, дневной лимит
     services/      логика без ИИ: планировщик по дням, опыт и детекторы «!», отправка писем
     repo/          запросы к базе на SQL (схема — db/schema.sql)
-  migrations/      миграции Alembic (0001–0003)
-  tests/           175 тестов: 104 без базы и 71 на PostgreSQL (`pytest -m db`)
+  migrations/      миграции Alembic (0001–0004)
+  tests/           206 тестов: 113 без базы и 93 на PostgreSQL (`pytest -m db`)
 ```
 
 Веха M1 закрыта: промпты, планировщик и игровая логика перенесены на сервер,
@@ -134,9 +144,12 @@ psql -d stupeni -f db/test_schema.sql   # тестовые данные и пр�
 | 2. Требования и проектирование | готово |
 | 3. Архитектура, стек, БД | готово |
 | 4. Планирование | готово, работа идёт по доске |
-| 5. Разработка | веха M1 закрыта |
-| 6. QA | веха M2 — в работе |
-| 7–10. CI, CD, DevOps, эксплуатация | вехи M3–M4 |
+| 5. Разработка | готово |
+| 6. QA | автоматическая часть готова; юзабилити-тест — впереди |
+| 7. CI | готово, проверки обязательны для `main` |
+| 8. CD | ждёт выбора хостинга |
+| 9. DevOps | Docker, бэкапы, логи и мониторинг готовы |
+| 10. Эксплуатация | runbook и инструкция пользователя готовы |
 
 Доска: [GitHub Projects «Ступени — разработка»](https://github.com/users/dreferdula/projects/1).
 Процесс разработки: [docs/workflow.md](docs/workflow.md). Бэклог: [docs/backlog.md](docs/backlog.md).
