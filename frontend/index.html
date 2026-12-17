@@ -831,7 +831,7 @@ function goalMeta(p){
 }
 function renderGsw(){
   const cur=plan(),btn=$('#gswBtn'),pop=$('#gswPop');if(!btn)return;
-  const title=cur?(cur.demo?'Пример: ':'')+cur.goal:'Мои цели',real=S.plans.filter(p=>!p.demo).length;
+  const title=S.composing?'Новая цель':cur?(cur.demo?'Пример: ':'')+cur.goal:'Мои цели',real=S.plans.filter(p=>!p.demo).length;
   $('#gswT').textContent=title;btn.title=title;btn.setAttribute('aria-label','Цель: '+title+'. Открыть список целей');
   const n=$('#gswN');n.hidden=real<2;n.textContent=real+' '+plural(real,'цель','цели','целей');
   btn.setAttribute('aria-expanded',S.gswOpen?'true':'false');pop.hidden=!S.gswOpen;
@@ -845,7 +845,7 @@ function renderGsw(){
 }
 function plural(n,one,few,many){const m10=n%10,m100=n%100;return m10===1&&m100!==11?one:m10>=2&&m10<=4&&(m100<12||m100>14)?few:many}
 function gswClose(focus){if(!S.gswOpen)return;S.gswOpen=false;S.gswDel=null;renderGsw();if(focus)$('#gswBtn').focus()}
-function gswPick(id){gswClose(false);if(id===S.cur)return;const sel=$('#planSel');sel.value=id;sel.dispatchEvent(new Event('change',{bubbles:true}))}
+function gswPick(id){gswClose(false);if(id===S.cur){if(S.composing){S.composing=false;render()}return}const sel=$('#planSel');sel.value=id;sel.dispatchEvent(new Event('change',{bubbles:true}))}
 function gswDelete(id){
   const q=S.plans.find(x=>x.id===id);S.gswDel=null;if(!q||q.demo){renderGsw();return}
   if(SRV.on){SRV.run(async()=>{await SRV.api('DELETE',`/api/goals/${id}`);if(S.cur===id){S.cur=null;S.open={};S.confirm=null}await SRV.reloadAll()},'Цель удалена');return}
@@ -906,7 +906,8 @@ function renderPlan(){
 }
 function renderDays(){
   const el=$('#daysPane'),p=plan();
-  if(!p||!p.stages||!p.chosen){el.innerHTML=`<h2>По дням</h2><p class="empty">Здесь появится расписание на каждый день, когда план будет собран.</p>`;return}
+  // пока заполняется форма новой цели, расписание прошлой цели не показываем — чтобы не путать
+  if(S.composing||!p||!p.stages||!p.chosen){el.innerHTML=`<h2>По дням</h2><p class="empty">Здесь появится расписание на каждый день, когда план будет собран.</p>`;return}
   const sc=schedule(p),dl=addD(fromKey(p.created),p.ctx.weeks*7),today=day0(new Date());
   notePlanned(p,sc);
   let fit;
@@ -931,7 +932,9 @@ function renderDays(){
   el.innerHTML=h;
 }
 function renderChat(){
-  const p=plan(),el=$('#msgs');
+  const p=plan(),el=$('#msgs'),off=S.composing||!p;
+  $('#chatIn').disabled=off;$('#chatForm [type=submit]').disabled=off;$('#chatIn').placeholder=off?'Помощник заработает, когда появится план':'Попросите изменить план…';
+  if(S.composing){el.innerHTML='<p class="chint">Помощник заработает, когда у новой цели появится план: он видит план и меняет его по вашей просьбе.</p>';return}
   if(!p){el.innerHTML='';return}
   let h=`<p class="chint">${p.demo?'Пример диалога. ':''}Помощник видит ваш план и может менять его: сложность и важность задач, время в день, выходные, добавлять и убирать задачи.${S.ai==='off'?' Сейчас ИИ недоступен в этом окне — откройте приложение на claude.ai.':''}</p>`;
   h+=(p.chat||[]).map(m=>`<div class="m ${m.r==='u'?'u':'a'}">${esc(m.x)}${m.n?`<small>Изменений в плане: ${m.n}</small>`:''}</div>`).join('');
@@ -1663,8 +1666,8 @@ document.addEventListener('input',e=>{const t=e.target,iv=S.profile.iv;if(t.id==
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#achModal').classList.remove('on')}});
 document.addEventListener('submit',e=>{const fm=e.target.closest('.padd');if(!fm)return;e.preventDefault();const inp=fm.querySelector('input'),v=str(inp.value,80);if(!v)return;S.profile[fm.dataset.k].push(v);saveProfile();render();const ni=document.querySelector(`.padd[data-k="${fm.dataset.k}"] input`);if(ni)ni.focus()});
 
-$('#chatForm').addEventListener('submit',e=>sendChat(e));
-$('#chatIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat()}});
+$('#chatForm').addEventListener('submit',e=>{if(S.composing){e.preventDefault();return}sendChat(e)});
+$('#chatIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();if(!S.composing)sendChat()}});
 window.matchMedia('(max-width:999px)').addEventListener('change',renderLayout);
 
 /* ---------- старт ---------- */
