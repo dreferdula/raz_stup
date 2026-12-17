@@ -1,6 +1,7 @@
 # CI «Ступеней»: на каждый push в main и на каждый pull request.
 # Без зелёных проверок слить PR в main нельзя (защита ветки main).
 # Секреты не нужны: ИИ и почта в тестах подменены заглушками.
+# timeout-minutes у каждой задачи: зависший шаг не держит раннер 6 часов (по умолчанию GitHub).
 name: CI
 
 on:
@@ -16,9 +17,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  security:
+    name: Безопасность (gitleaks, pip-audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: "8.30.1"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0   # вся история: ключ, попавший в любой старый коммит, остаётся в публичном репозитории навсегда
+      - name: Секреты во всей истории git (gitleaks)
+        run: |
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          file="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "$file" "$base/$file"
+          curl -sSfL -o checksums.txt "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          grep " $file\$" checksums.txt | sha256sum -c -   # скачанный файл ровно тот, что выпустили авторы
+          tar xzf "$file" gitleaks
+          ./gitleaks git --redact --verbose --exit-code 1 .
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - name: Уязвимые зависимости (pip-audit)
+        run: |
+          pip install pip-audit -e "./backend[dev]"
+          # проверяется всё установленное окружение по базе уязвимостей PyPI;
+          # сам пакет приложения не опубликован в PyPI — его пропускаем
+          pip-audit --skip-editable --progress-spinner off
+
   lint:
     name: Линтер (ruff)
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -30,6 +63,7 @@ jobs:
   test:
     name: Тесты (Python ${{ matrix.python }}, PostgreSQL 16)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -66,6 +100,7 @@ jobs:
   e2e:
     name: Сквозная проверка в браузере
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:16
@@ -125,6 +160,7 @@ jobs:
   docker:
     name: Docker-образ и compose
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
       - name: Сборка образа

@@ -16,7 +16,7 @@ dependencies = [
     "alembic>=1.13",
     "anthropic>=0.40",
     "httpx>=0.27",
-    "sentry-sdk[fastapi]>=2.0",
+    "sentry-sdk>=2.0",  # интеграция с FastAPI включается сама; extra [fastapi] в 3.x убран
 ]
 
 [project.optional-dependencies]
