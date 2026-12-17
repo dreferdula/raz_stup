@@ -62,6 +62,7 @@ class RequestRecord:
     latency_ms: int
     parsed_ok: bool
     retried: bool
+    thinking_tokens: int = 0  # только в лог: сколько из output_tokens ушло на размышления
 
 
 class RequestLog(Protocol):
@@ -97,6 +98,7 @@ class DbLog:
                 "output_tokens": rec.output_tokens,
                 "parsed_ok": rec.parsed_ok,
                 "retried": rec.retried,
+                "thinking_tokens": rec.thinking_tokens,
             },
         )
         try:
@@ -168,7 +170,7 @@ class AIService:
                 raise AILimitExceeded(limit, tier)
         model = model_for(agent, tier)
         messages = [Message("user", prompt)]
-        tokens_in = tokens_out = 0
+        tokens_in = tokens_out = thinking = 0
         retried = False
         started = time.monotonic()
 
@@ -183,6 +185,7 @@ class AIService:
                     int((time.monotonic() - started) * 1000),
                     ok,
                     retried,
+                    thinking,
                 )
             )
 
@@ -194,6 +197,7 @@ class AIService:
                 raise
             tokens_in += out.input_tokens
             tokens_out += out.output_tokens
+            thinking += out.thinking_tokens
             try:
                 result = schema.model_validate(extract_json(out.text))
                 record(True)

@@ -259,7 +259,36 @@ def test_truncated_answer_is_retried_fresh_and_shorter():
     assert (rec.parsed_ok, rec.retried) == (True, True)
 
 
-def test_planner_prompt_asks_for_short_answer_and_has_room():
+def test_effort_and_thinking_tokens_via_real_client_shape():
+    """Уровень размышлений уходит в запрос только если задан; размышления видны в Completion."""
+    from types import SimpleNamespace
+
+    from app.ai.llm import AnthropicLLM
+
+    calls = []
+
+    class Msgs:
+        def create(self, **kw):
+            calls.append(kw)
+            usage = SimpleNamespace(
+                input_tokens=10, output_tokens=500, output_tokens_details=SimpleNamespace(thinking_tokens=420)
+            )
+            return SimpleNamespace(
+                content=[SimpleNamespace(type="thinking"), SimpleNamespace(type="text", text="{}")],
+                usage=usage,
+                stop_reason="end_turn",
+            )
+
+    client = SimpleNamespace(messages=Msgs())
+    out = AnthropicLLM(client, effort="low").complete(model="m", system="s", messages=[], max_tokens=100)
+    assert calls[0]["extra_body"] == {"output_config": {"effort": "low"}}
+    assert (out.text, out.output_tokens, out.thinking_tokens) == ("{}", 500, 420)
+    AnthropicLLM(client, effort="").complete(model="m", system="s", messages=[], max_tokens=100)
+    assert "extra_body" not in calls[1]
+
+
+def test_planner_prompt_keeps_detailed_tasks():
+    """Ограничение длины полей сделало задачи абстрактными (живой запуск) — его в промпте нет."""
     from app.ai import prompts
 
     text = prompts.render(
@@ -274,4 +303,4 @@ def test_planner_prompt_asks_for_short_answer_and_has_room():
         strategy_idea="i",
         strategy_stages="a",
     )
-    assert "не больше 20 задач" in text and "Пиши коротко" in text
+    assert "в каждом 3–6 задач" in text and "Пиши коротко" not in text
