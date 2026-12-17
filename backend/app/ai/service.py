@@ -11,6 +11,7 @@
 import enum
 import logging
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol, TypeVar
 from uuid import UUID
@@ -164,6 +165,8 @@ class AIService:
         tier: str = "free",
         max_tokens: int = 6000,
         effort: str | None = None,
+        on_text: Callable[[str], None] | None = None,
+        on_retry: Callable[[], None] | None = None,
     ) -> T:
         if user_id is not None:
             limit = daily_limit(tier)
@@ -192,9 +195,22 @@ class AIService:
 
         for attempt in (1, 2):
             try:
-                out = self.llm.complete(
-                    model=model, system=system, messages=messages, max_tokens=max_tokens, effort=effort
-                )
+                if on_text is not None and hasattr(self.llm, "stream"):
+                    # потоковый ответ: текст уходит в on_text по мере генерации (план по этапам на экране)
+                    out = self.llm.stream(
+                        model=model,
+                        system=system,
+                        messages=messages,
+                        max_tokens=max_tokens,
+                        effort=effort,
+                        on_text=on_text,
+                    )
+                else:
+                    out = self.llm.complete(
+                        model=model, system=system, messages=messages, max_tokens=max_tokens, effort=effort
+                    )
+                    if on_text is not None:
+                        on_text(out.text)
             except AIUnavailable:
                 record(False)
                 raise
@@ -222,6 +238,8 @@ class AIService:
                     record(False)
                     raise AIBadOutput(_short(err)) from err
                 retried = True
+                if on_retry is not None:
+                    on_retry()
                 if out.stop_reason == "max_tokens":
                     # ответ обрезан по длине: просить «исправить» его бесполезно — второй будет таким же длинным.
                     # Повторяем заново с просьбой сжать; обрезанный ответ не отправляем — так быстрее и дешевле.

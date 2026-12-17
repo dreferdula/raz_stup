@@ -4,6 +4,7 @@
 """
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -63,7 +64,13 @@ def strategist(ai: AIService, goal: GoalContext, profile: Profile | None, who: C
 
 
 def planner(
-    ai: AIService, goal: GoalContext, strategy: StrategyBrief, profile: Profile | None, who: Caller
+    ai: AIService,
+    goal: GoalContext,
+    strategy: StrategyBrief,
+    profile: Profile | None,
+    who: Caller,
+    on_text: Callable[[str], None] | None = None,
+    on_retry: Callable[[], None] | None = None,
 ) -> PlannerOut:
     return ai.run(
         Agent.planner,
@@ -83,6 +90,8 @@ def planner(
         # уровень размышлений — по умолчанию модели (medium): на low план строился за 24 с вместо 39,
         # но задачи были менее подробными; подробность плана — главная ценность, 39 с укладываются в 60
         effort=None,
+        on_text=on_text,
+        on_retry=on_retry,
     )
 
 

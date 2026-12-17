@@ -88,6 +88,15 @@ class SmartFake:
         text = json.dumps(r, ensure_ascii=False)
         return Completion(text, 500, len(text) // 4)
 
+    def stream(self, *, model, system, messages, max_tokens, on_text, effort=None):
+        # как настоящая модель: текст приходит кусками; E2E_STREAM_DELAY — пауза между кусками
+        out = self.complete(model=model, system=system, messages=messages, max_tokens=max_tokens, effort=effort)
+        pause = float(os.environ.get("E2E_STREAM_DELAY", "0.03"))
+        for i in range(0, len(out.text), 40):
+            on_text(out.text[i : i + 40])
+            time.sleep(pause)
+        return out
+
 
 mailer = MemoryMailer()
 app = create_app()
