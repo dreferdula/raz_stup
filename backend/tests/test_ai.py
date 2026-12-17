@@ -242,3 +242,36 @@ def test_text_log_format_shows_fields():
     )
     line = TextFormatter().format(r)
     assert line.endswith("ai_request agent=planner latency_ms=50100")
+
+
+def test_truncated_answer_is_retried_fresh_and_shorter():
+    """Ответ оборван по лимиту длины: повтор — заново с просьбой сжать, без обрезанного текста в запросе."""
+    from app.ai.llm import Completion
+
+    cut = Completion('{"strategies": [{"name": "Быстрый', 100, 4000, "max_tokens")
+    ai, llm, journal = make([cut, GOOD])
+    res = ai.run(Agent.strategist, system="s", prompt="цель", schema=Strategies, max_tokens=4000)
+    assert res.strategies[0].name == "Быстрый старт"
+    second = llm.calls[1]["messages"]
+    assert [m.role for m in second] == ["user"]
+    assert second[0].content.startswith("цель") and "не поместился в лимит длины" in second[0].content
+    rec = journal.records[0]
+    assert (rec.parsed_ok, rec.retried) == (True, True)
+
+
+def test_planner_prompt_asks_for_short_answer_and_has_room():
+    from app.ai import prompts
+
+    text = prompts.render(
+        "planner",
+        goal="g",
+        weeks=12,
+        hours=2,
+        level="l",
+        hard="h",
+        profile="",
+        strategy_name="n",
+        strategy_idea="i",
+        strategy_stages="a",
+    )
+    assert "не больше 20 задач" in text and "Пиши коротко" in text

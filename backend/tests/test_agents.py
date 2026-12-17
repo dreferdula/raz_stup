@@ -146,6 +146,7 @@ def test_planner_prompt_and_task_normalization():
     assert "12 нед. × 1,5 ч. в день" in p
     t = out.stages[0].tasks[0]
     assert (t.minutes, t.difficulty, t.priority, t.impact) == (240, "mid", 3, 9)
+    assert llm.calls[0]["max_tokens"] == 12000  # план на 3 месяца занимал 7.5 тыс. токенов из прежних 8000
 
 
 def test_planner_without_stages_is_rejected_and_retried():

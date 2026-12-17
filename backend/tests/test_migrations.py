@@ -118,6 +118,7 @@ def test_deleting_user_removes_everything(migrated):
 def test_deleting_user_removes_data_in_every_table(migrated):
     """GDPR: удаление пользователя стирает его данные во всех таблицах, журнал ИИ обезличивается."""
     with migrated.begin() as c:
+
         def q(sql, **params):
             res = c.execute(text(sql), params)
             return res.scalar() if res.returns_rows else None
