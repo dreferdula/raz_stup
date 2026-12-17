@@ -36,7 +36,7 @@ jobs:
     outputs:
       version: ${{ steps.ver.outputs.version }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           # тот коммит, который прошёл CI, а не последний на момент запуска
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
