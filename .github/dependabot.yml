@@ -1,0 +1,28 @@
+# Dependabot раз в неделю открывает PR с обновлениями. Каждый такой PR проходит
+# весь CI (тесты, браузер, Docker, безопасность), поэтому сливать можно только зелёные.
+# Обновления одной экосистемы собраны в один PR, чтобы не было десяти PR за раз.
+version: 2
+updates:
+  - package-ecosystem: github-actions   # действия в .github/workflows (так ловится, например, устаревший Node)
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    groups:
+      actions: { patterns: ["*"] }
+    commit-message: { prefix: "ci" }
+
+  - package-ecosystem: pip              # зависимости сервера из backend/pyproject.toml
+    directory: /backend
+    schedule: { interval: weekly, day: monday }
+    groups:
+      python-minor:
+        update-types: [minor, patch]
+    commit-message: { prefix: "deps" }
+
+  - package-ecosystem: docker           # базовый образ python в Dockerfile
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    ignore:
+      # переход на новую версию Python — отдельное решение, а не автоматическое обновление
+      - dependency-name: python
+        update-types: [version-update:semver-minor, version-update:semver-major]
+    commit-message: { prefix: "docker" }
