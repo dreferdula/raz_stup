@@ -32,6 +32,33 @@ button{cursor:pointer}
 .brand:hover{background:var(--soft)}.brand:hover svg{transform:translateY(-1px)}.brand svg{transition:transform .2s}
 .brand svg{width:30px;height:30px}
 #planSel{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:6px 10px;max-width:280px;font-size:14px}
+/* переключатель целей: кнопка с названием текущей цели и список со всеми целями */
+.gsw{position:relative;min-width:0;flex:0 1 380px}
+.gswb{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:6px 10px 6px 12px;font-size:14px;text-align:left;color:var(--ink)}
+.gswb:hover,.gswb[aria-expanded=true]{border-color:var(--acc)}
+.gswb .gswt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.gswb .gswn{flex:none;font-size:12px;color:var(--mute);background:var(--soft);border-radius:99px;padding:2px 8px}
+.gswb svg{flex:none;width:16px;height:16px;transition:transform .15s}.gswb[aria-expanded=true] svg{transform:rotate(180deg)}
+.gswp{position:absolute;top:calc(100% + 6px);left:0;width:min(440px,calc(100vw - 24px));max-height:min(70vh,560px);overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.28);padding:8px;z-index:30}
+.gswh{display:flex;justify-content:space-between;align-items:center;padding:6px 8px 8px;font-size:13px;color:var(--mute)}
+.gswl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.gi{display:flex;align-items:stretch;gap:4px;border-radius:10px}
+.gi.cur{background:var(--soft)}
+.gpick{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;text-align:left;border:0;background:none;border-radius:10px;padding:10px 12px;color:var(--ink);cursor:pointer}
+.gpick:hover{background:var(--soft)}
+.gpick .gnm{font-weight:500;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.gi.cur .gpick .gnm::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-right:8px;vertical-align:middle}
+.gpick .gmt{font-size:12.5px;color:var(--mute)}
+.gdel{flex:none;width:40px;border:0;background:none;border-radius:10px;color:var(--mute);display:grid;place-items:center;cursor:pointer}
+.gdel:hover,.gdel:focus-visible{color:var(--r);background:color-mix(in srgb,var(--r) 12%,transparent)}
+.gdel svg{width:18px;height:18px}
+.gdc{flex:1;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--r) 10%,transparent);font-size:14px}
+.gdc p{margin:0 0 8px}.gdc div{display:flex;gap:8px}
+.btn.danger{background:var(--r);border-color:var(--r);color:#fff}
+.gnew{width:100%;margin-top:6px;border:1px dashed var(--line);background:none;border-radius:10px;padding:10px;color:var(--acc);font-weight:500;cursor:pointer}
+.gnew:hover{border-color:var(--acc)}
+.gpick:focus-visible,.gnew:focus-visible,.gswb:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media(max-width:999px){.gsw{flex:1 1 100%;order:5}.gswp{position:fixed;left:12px;right:12px;top:auto;width:auto}}
 .pill{font-size:13px;padding:6px 10px;border-radius:99px;background:var(--soft);color:var(--mute);display:flex;align-items:center;gap:6px}
 .pill::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mute)}.pill.on::before{background:var(--g)}.pill.off::before{background:var(--y)}
 .seg{display:none}
@@ -39,7 +66,8 @@ button{cursor:pointer}
 </style>
 <claude-header class="top">
   <button class="brand" data-act="home" aria-label="Ступени — к плану" title="К плану"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 27h7v-6h6v-6h6V9h5" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="28" cy="5" r="3" fill="var(--acc)"/></svg>Ступени</button>
-  <select id="planSel" aria-label="Мои цели"></select>
+  <div class="gsw" id="gsw"><button type="button" class="gswb" id="gswBtn" data-act="gsw" aria-haspopup="true" aria-expanded="false" aria-controls="gswPop"><span class="gswt" id="gswT">Мои цели</span><span class="gswn" id="gswN" hidden></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="gswp" id="gswPop" role="dialog" aria-label="Мои цели" hidden></div></div>
+  <select id="planSel" aria-label="Мои цели" hidden></select>
   <span id="aiPill" class="pill">ИИ подключается…</span>
   <button class="btn sm lvl" id="lvlBtn" data-act="ach" aria-label="Уровень и достижения"><b id="lvlN">Ур. 1</b><span class="lbar"><i id="lvlBar"></i></span><span id="lvlXp">0 XP</span></button>
   <button class="btn sm" data-act="profile" id="profBtn">Мой профиль</button>
@@ -791,7 +819,40 @@ function makeDemo(){
 
 /* ---------- отрисовка ---------- */
 function renderPill(){const el=$('#aiPill');if(S.ai==='server'){const m=SRV.me;el.className='pill on';el.textContent=m?`ИИ: осталось ${Math.max(0,m.ai_limit-m.ai_requests_today)} на сегодня`:'Сервер «Ступеней»';return}el.className='pill '+(S.ai==='on'?'on':S.ai==='off'?'off':'');el.textContent=S.ai==='on'?'ИИ подключён':S.ai==='off'?'Пример без ИИ':'ИИ подключается…'}
-function renderSel(){const el=$('#planSel');el.innerHTML=S.plans.map(p=>`<option value="${esc(p.id)}"${p.id===S.cur?' selected':''}>${esc((p.demo?'Пример: ':'')+p.goal.slice(0,48))}</option>`).join('')}
+function renderSel(){const el=$('#planSel');el.innerHTML=S.plans.map(p=>`<option value="${esc(p.id)}"${p.id===S.cur?' selected':''}>${esc((p.demo?'Пример: ':'')+p.goal.slice(0,48))}</option>`).join('');renderGsw()}
+/* переключатель целей. Выбор идёт через скрытый #planSel — та же логика, что и раньше, в обоих режимах */
+const TRASH='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function goalMeta(p){
+  if(p.demo)return 'Пример плана — его не удалить';
+  const parts=[];
+  if(p.stages&&p.stages.length){const all=p.stages.flatMap(s=>s.tasks);parts.push(`${all.filter(isDone).length} из ${all.length} задач`)}
+  else if(!p.chosen)parts.push('стратегия не выбрана');
+  if(p.created&&p.ctx&&p.ctx.weeks){const d=new Date(p.created+'T00:00:00');d.setDate(d.getDate()+p.ctx.weeks*7);parts.push('до '+d.toLocaleDateString('ru-RU',{day:'numeric',month:'long'}))}
+  return parts.join(' · ');
+}
+function renderGsw(){
+  const cur=plan(),btn=$('#gswBtn'),pop=$('#gswPop');if(!btn)return;
+  const title=cur?(cur.demo?'Пример: ':'')+cur.goal:'Мои цели',real=S.plans.filter(p=>!p.demo).length;
+  $('#gswT').textContent=title;btn.title=title;btn.setAttribute('aria-label','Цель: '+title+'. Открыть список целей');
+  const n=$('#gswN');n.hidden=real<2;n.textContent=real+' '+plural(real,'цель','цели','целей');
+  btn.setAttribute('aria-expanded',S.gswOpen?'true':'false');pop.hidden=!S.gswOpen;
+  if(!S.gswOpen)return;
+  const ae=document.activeElement,keep=ae&&pop.contains(ae)?(ae.dataset.act||'')+'|'+(ae.dataset.id||''):'';
+  pop.innerHTML=`<div class="gswh"><span>Мои цели</span><span>${real} ${plural(real,'цель','цели','целей')}</span></div><ul class="gswl">${S.plans.map(p=>{
+    const isCur=p.id===S.cur,t=(p.demo?'Пример: ':'')+p.goal;
+    if(S.gswDel===p.id)return `<li class="gi"><div class="gdc" role="alert"><p>Удалить цель «${esc(t.length>70?t.slice(0,70)+'…':t)}»? План, отметки и чат пропадут — вернуть нельзя.</p><div><button class="btn sm danger" data-act="gdelYes" data-id="${esc(p.id)}">Удалить</button><button class="btn sm" data-act="gdelNo">Отмена</button></div></div></li>`;
+    return `<li class="gi${isCur?' cur':''}"><button type="button" class="gpick" data-act="gpick" data-id="${esc(p.id)}" title="${esc(t)}"${isCur?' aria-current="true"':''}><span class="gnm">${esc(t)}</span><span class="gmt">${esc(goalMeta(p))}</span></button>${p.demo?'':`<button type="button" class="gdel" data-act="gdel" data-id="${esc(p.id)}" aria-label="Удалить цель «${esc(t.slice(0,60))}»" title="Удалить цель">${TRASH}</button>`}</li>`}).join('')}</ul><button type="button" class="gnew" data-act="compose">+ Новая цель</button>`;
+  if(keep){const [a,id]=keep.split('|');const el=[...pop.querySelectorAll('[data-act]')].find(x=>x.dataset.act===a&&(x.dataset.id||'')===id);if(el)el.focus()}
+}
+function plural(n,one,few,many){const m10=n%10,m100=n%100;return m10===1&&m100!==11?one:m10>=2&&m10<=4&&(m100<12||m100>14)?few:many}
+function gswClose(focus){if(!S.gswOpen)return;S.gswOpen=false;S.gswDel=null;renderGsw();if(focus)$('#gswBtn').focus()}
+function gswPick(id){gswClose(false);if(id===S.cur)return;const sel=$('#planSel');sel.value=id;sel.dispatchEvent(new Event('change',{bubbles:true}))}
+function gswDelete(id){
+  const q=S.plans.find(x=>x.id===id);S.gswDel=null;if(!q||q.demo){renderGsw();return}
+  if(SRV.on){SRV.run(async()=>{await SRV.api('DELETE',`/api/goals/${id}`);if(S.cur===id){S.cur=null;S.open={};S.confirm=null}await SRV.reloadAll()},'Цель удалена');return}
+  S.plans=S.plans.filter(x=>x.id!==id);if(S.db)S.db.doc(`data/users/${S.uid}/${id}`).delete().catch(()=>{});
+  if(!S.plans.length)S.plans=[makeDemo()];if(S.cur===id){S.cur=S.plans[0].id;S.open={};S.confirm=null}lsSave();render();toast('Цель удалена');
+}
 function stratCard(p,s,i){
   const on=p.chosen===s.id;
   return `<article class="sc${on?' on':''}"><div class="sct"><span class="let">${'ABCD'[i]}</span><h3>${esc(s.name)}</h3></div>
@@ -1580,6 +1641,23 @@ document.addEventListener('change',e=>{
   if(e.target.id==='pSummary'){S.profile.summary=str(e.target.value,300);saveProfile()}
   else if(e.target.id==='planSel'){S.profView=false;S.cur=e.target.value;setTimeout(()=>evaluate(plan()),300);S.open={};S.confirm=null;S.err='';S.composing=false;lsSave();render()}
   else if(e.target.dataset.act==='hours'){const p=plan();p.ctx.hours=Number(e.target.value);save(p)}
+});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]'),a=b&&b.dataset.act;
+  if(S.gswOpen&&!e.target.closest('#gsw')){gswClose(false);return}
+  if(!b||!b.closest('#gsw'))return;
+  if(a==='gsw'){S.gswOpen=!S.gswOpen;S.gswDel=null;renderGsw();if(S.gswOpen){const f=$('#gswPop .gi.cur .gpick')||$('#gswPop .gpick');if(f)f.focus()}}
+  else if(a==='gpick')gswPick(b.dataset.id);
+  else if(a==='gdel'){S.gswDel=b.dataset.id;renderGsw();const y=$('#gswPop [data-act=gdelNo]');if(y)y.focus()}
+  else if(a==='gdelNo'){const id=S.gswDel;S.gswDel=null;renderGsw();const d=id&&[...document.querySelectorAll('#gswPop [data-act=gdel]')].find(x=>x.dataset.id===id);if(d)d.focus()}
+  else if(a==='gdelYes')gswDelete(b.dataset.id);
+  else if(a==='compose')gswClose(false);
+});
+document.addEventListener('keydown',e=>{
+  if(!S.gswOpen)return;
+  if(e.key==='Escape'){e.preventDefault();if(S.gswDel){S.gswDel=null;renderGsw()}else gswClose(true);return}
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){const items=[...document.querySelectorAll('#gswPop .gpick, #gswPop .gnew')];const i=items.indexOf(document.activeElement);if(!items.length)return;e.preventDefault();
+    const n=e.key==='ArrowDown'?(i+1)%items.length:(i<=0?items.length-1:i-1);items[n].focus()}
 });
 $('#goalForm').addEventListener('submit',e=>newGoal(e));
 document.addEventListener('input',e=>{const t=e.target,iv=S.profile.iv;if(t.id==='ivA'){const x=iv.ans[iv.i]||(iv.ans[iv.i]={a:'',fu:'',fa:''});x.a=t.value;x.checked=false;const cv=clarity(t.value),[cl,cc]=clarityLabel(cv),m=$('#ivM');if(m){m.style.width=cv+'%';m.style.background=cc}const q=$('#ivQl');if(q)q.textContent=t.value.trim()?cl:'Чем конкретнее, тем лучше'}else if(t.id==='ivF'){iv.ans[iv.i].fa=t.value}else if(t.id==='pAbout'){S.profile.about=t.value}else return;clearTimeout(S.pt);S.pt=setTimeout(()=>{saveProfile();renderLayout()},800)});
