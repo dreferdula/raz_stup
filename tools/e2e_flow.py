@@ -37,7 +37,18 @@ async def main():
         await pg.click('#gGo');await pg.wait_for_timeout(1500)
         n=await pg.locator('[data-act=choose]').count();ok(n==3,f'стратегии с сервера: {n}')
         await pg.screenshot(path='shots/e2e_strats.png')
-        await pg.locator('[data-act=choose]').first.click();await pg.wait_for_timeout(1800)
+        # план приходит потоком: окно «Строю план», этапы по одному, потом готовый план.
+        # Поток в тесте короткий, поэтому этапы ловит наблюдатель за страницей, а не ожидание селектора
+        await pg.evaluate("""()=>{window.__pv={box:0,stages:0};new MutationObserver(()=>{
+          if(document.querySelector('.pvw'))window.__pv.box=1;
+          window.__pv.stages=Math.max(window.__pv.stages,document.querySelectorAll('#pvList .pvst').length)
+        }).observe(document.body,{childList:true,subtree:true})}""")
+        await pg.locator('[data-act=choose]').first.click()
+        await pg.wait_for_selector('#planView .tt',timeout=15000);await pg.wait_for_timeout(300)
+        pv=await pg.evaluate('window.__pv')
+        ok(pv['box']==1,'во время построения — окно «Строю план»')
+        ok(pv['stages']>=2,f"этапы появлялись по одному до конца ответа: {pv['stages']}")
+        ok(await pg.locator('.pvw').count()==0,'после ответа — готовый план вместо предпросмотра')
         tasks=await pg.locator('#planView .tt').all_inner_texts();ok(len(tasks)>=4,f'план построен, задач: {len(tasks)}')
         await popclose(pg)
         # отметка
