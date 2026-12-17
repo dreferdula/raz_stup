@@ -19,8 +19,8 @@ class Settings(BaseSettings):
     anthropic_api_key: SecretStr = SecretStr("")
     model_main: str = "claude-sonnet-5-5"
     model_fast: str = "claude-haiku-5-5"
-    # сколько модель «думает» перед ответом: low | medium | high | xhigh | max; пусто — по умолчанию модели
-    # (у Haiku 5.5 — medium). Размышления входят в output_tokens и во время ответа.
+    # для опытов: уровень размышлений для всех агентов (low | medium | high | xhigh | max). Пусто — у каждого
+    # агента свой (agents.py). Размышления входят в output_tokens и во время ответа.
     ai_effort: str = ""
 
     database_url: str = "postgresql+psycopg://stupeni:stupeni@localhost:5432/stupeni"

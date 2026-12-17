@@ -51,6 +51,8 @@ def strategist(ai: AIService, goal: GoalContext, profile: Profile | None, who: C
         user_id=who.user_id,
         tier=who.tier,
         max_tokens=10000,  # живой запуск: ответ оборвался на 4000 — размышления модели съели половину
+        # живой запуск: low — 11.5 с вместо ~15; стратегии короткие, глубокие размышления им не нужны
+        effort="low",
     )
     for s in out.strategies:
         if s.weeks == 0:
@@ -76,6 +78,9 @@ def planner(
         user_id=who.user_id,
         tier=who.tier,
         max_tokens=16000,  # живой запуск: план — 8.6 тыс. токенов, из них 3.9 тыс. размышления
+        # уровень размышлений — по умолчанию модели (medium): на low план строился за 24 с вместо 39,
+        # но задачи были менее подробными; подробность плана — главная ценность, 39 с укладываются в 60
+        effort=None,
     )
 
 

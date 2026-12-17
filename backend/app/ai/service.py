@@ -163,6 +163,7 @@ class AIService:
         user_id: UUID | None = None,
         tier: str = "free",
         max_tokens: int = 6000,
+        effort: str | None = None,
     ) -> T:
         if user_id is not None:
             limit = daily_limit(tier)
@@ -191,7 +192,9 @@ class AIService:
 
         for attempt in (1, 2):
             try:
-                out = self.llm.complete(model=model, system=system, messages=messages, max_tokens=max_tokens)
+                out = self.llm.complete(
+                    model=model, system=system, messages=messages, max_tokens=max_tokens, effort=effort
+                )
             except AIUnavailable:
                 record(False)
                 raise
