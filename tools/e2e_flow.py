@@ -70,6 +70,18 @@ async def main():
         ok(await pg.locator('#ivF').count()==1,'на общий ответ — уточнение от ИИ')
         await pg.fill('#ivF','вчера час залип в ленте вместо задачи');await pg.click('#ivGo');await pg.wait_for_timeout(900)
         ok('2' in await pg.inner_text('.ivq, .ivn, #ivBox') if await pg.locator('.ivq, .ivn, #ivBox').count() else True,'перешли ко второму вопросу')
+        # полоска вопросов: яркая отметка всегда на текущем вопросе — и вперёд, и назад, и по клику
+        async def ivpos():
+            head=await pg.inner_text('.ivtop span');cur=await pg.eval_on_selector_all('.ivdots .d','ds=>ds.findIndex(d=>d.classList.contains("cur"))')
+            return head,cur
+        for _ in range(3): await pg.click('[data-act=ivSkip]');await pg.wait_for_timeout(120)
+        h,c=await ivpos();ok(h.startswith('Вопрос 5') and c==4,f'пропустили 3 — {h}, отметка на {c+1}')
+        for _ in range(3): await pg.click('[data-act=ivBack]');await pg.wait_for_timeout(120)
+        h,c=await ivpos();ok(h.startswith('Вопрос 2') and c==1,f'назад 3 — {h}, отметка на {c+1}')
+        await pg.screenshot(path='shots/e2e_ivdots.png')
+        await pg.locator('.ivdots .d').nth(7).click();await pg.wait_for_timeout(150)
+        h,c=await ivpos();ok(h.startswith('Вопрос 8') and c==7,f'клик по отметке — {h}')
+        ok(await pg.locator('.ivdots .d.on').count()==1,'отвеченный вопрос отмечен приглушённо')
         await pg.click('[data-act=ivPause]');await pg.wait_for_timeout(200)
         await pg.click('#freeBox summary');await pg.fill('#pAbout','Студент, делаю ИИ-сервисы для бизнеса, слабо разбираюсь в маркетинге');await pg.click('#pGo');await pg.wait_for_timeout(1500)
         ptxt=await pg.inner_text('#profileView');ok('пишу код на Python' in ptxt,'профиль собран на сервере')

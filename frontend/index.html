@@ -282,7 +282,7 @@ aside{position:sticky;top:90px;align-self:start;max-height:calc(100vh - 110px);d
 .ivc textarea{width:100%;min-height:120px;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:17px;background:var(--bg);resize:vertical}
 .ivq{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--mute);margin:6px 0 12px}.ivmeter{width:120px;height:6px;border-radius:6px;background:var(--soft);overflow:hidden}.ivmeter i{display:block;height:100%}
 .ivfu{border-left:3px solid var(--acc);padding:6px 0 6px 12px;margin:8px 0 12px}.ivfu p{margin-bottom:8px}
-.ivdots{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap}.ivdots i{width:22px;height:6px;border-radius:4px;background:var(--soft)}.ivdots i.on{background:var(--acc)}
+.ivdots{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap;align-items:center}.ivdots .d{width:22px;height:6px;border-radius:4px;background:var(--soft);border:0;padding:0;cursor:pointer;transition:width .15s,background .15s}.ivdots .d.on{background:color-mix(in srgb,var(--acc) 45%,transparent)}.ivdots .d.cur{background:var(--acc);width:34px}.ivdots .d:focus-visible{outline:2px solid var(--acc);outline-offset:3px}.ivlegend{font-size:13px;color:var(--mute);margin-top:8px}
 #pop{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:20;width:min(440px,calc(100vw - 24px))}
 .popc{display:flex;gap:14px;align-items:flex-start;background:var(--bg);border:2px solid var(--acc);border-radius:16px;padding:16px;box-shadow:0 12px 40px rgba(0,0,0,.18);animation:popIn .35s ease-out;position:relative}
 .popc.warn{border-color:var(--y)}
@@ -1374,13 +1374,15 @@ async function parseProfile(){
 function renderInterview(){
   const box=$('#ivBox'),ae=document.activeElement;if(ae&&(ae.id==='ivA'||ae.id==='ivF'))return;
   const iv=S.profile.iv||(S.profile.iv={i:0,ans:[]}),done=IQ.filter((q,i)=>iv.ans[i]&&String(iv.ans[i].a||'').trim()).length;
-  const dots=`<div class="ivdots" aria-label="Отвечено ${done} из ${IQ.length}">${IQ.map((q,i)=>`<i class="${iv.ans[i]&&String(iv.ans[i].a||'').trim()?'on':''}"></i>`).join('')}</div>`;
+  // полоска под вопросом: яркая и длинная — текущий вопрос, приглушённая — уже отвечен; по клику — переход к вопросу
+  const cur=S.ivOpen?iv.i:-1,has=k=>iv.ans[k]&&String(iv.ans[k].a||'').trim();
+  const dots=`<div class="ivdots" role="group" aria-label="Отвечено ${done} из ${IQ.length}">${IQ.map((q,k)=>`<button type="button" class="d${has(k)?' on':''}${k===cur?' cur':''}" data-act="ivJump" data-i="${k}" aria-label="Вопрос ${k+1}${has(k)?', есть ответ':', без ответа'}"${k===cur?' aria-current="step"':''}></button>`).join('')}</div><p class="ivlegend">Отвечено ${done} из ${IQ.length}</p>`;
   if(!S.ivOpen){
     box.innerHTML=`<div class="ivc"><h2>Интервью о вас</h2><p>${IQ.length} вопросов, примерно 10–15 минут. Отвечать можно голосом.${S.sample?' Если ответ получится слишком общим, ИИ задаст одно уточнение.':''}</p><p class="ivwhy"><b>Почему это важно:</b> на ваши ответы опираются все агенты приложения. Чем конкретнее ответ — с примерами, ситуациями и цифрами, — тем точнее стратегии, сложность задач и размер шагов. Общие ответы дают общий план.</p><div class="acts"><button class="btn pri" data-act="ivStart">${done&&done<IQ.length?`Продолжить с вопроса ${Math.min(iv.i+1,IQ.length)}`:done?'Пройти ещё раз':'Начать интервью'}</button>${done?'<button class="btn" data-act="ivReset">Очистить ответы</button>':''}</div>${dots}</div>`;
     return;
   }
   const i=iv.i,q=IQ[i],x=iv.ans[i]||(iv.ans[i]={a:'',fu:'',fa:''}),cv=clarity(x.a),[cl,cc]=clarityLabel(cv),tgt=x.fu?'ivF':'ivA';
-  box.innerHTML=`<div class="ivc"><div class="ivtop"><span>Вопрос ${i+1} из ${IQ.length}</span><div class="ivbar"><i style="width:${Math.round(i/IQ.length*100)}%"></i></div></div>
+  box.innerHTML=`<div class="ivc"><div class="ivtop"><span>Вопрос ${i+1} из ${IQ.length}</span><div class="ivbar"><i style="width:${Math.round((i+1)/IQ.length*100)}%"></i></div></div>
   <h2>${esc(q[0])}</h2><p class="ivhint">${esc(q[1])}</p>
   <textarea id="ivA" maxlength="1500" aria-label="Ваш ответ" placeholder="Ваш ответ…">${esc(x.a)}</textarea>
   <div class="ivq"><span class="ivmeter"><i id="ivM" style="width:${cv}%;background:${cc}"></i></span><span id="ivQl">${x.a.trim()?cl:'Чем конкретнее, тем лучше'}</span></div>
@@ -1529,6 +1531,7 @@ document.addEventListener('click',e=>{
   else if(a==='ivStart'){const iv=S.profile.iv;const done=IQ.filter((q,i)=>iv.ans[i]&&String(iv.ans[i].a||'').trim()).length;if(done>=IQ.length)iv.i=0;S.ivOpen=true;renderInterview();const x=$('#ivA');if(x)x.focus()}
   else if(a==='ivReset'){S.profile.iv={i:0,ans:[]};saveProfile();renderInterview()}
   else if(a==='ivPause'){S.ivOpen=false;if(S.listening)S.dict.stop().catch(()=>{});saveProfile();renderInterview()}
+  else if(a==='ivJump'){const iv=S.profile.iv,k=+b.dataset.i;if(k>=0&&k<IQ.length){iv.i=k;S.ivOpen=true;saveProfile();renderInterview();const x=$('#ivA');if(x)x.focus()}}
   else if(a==='ivBack'){const iv=S.profile.iv;if(iv.i>0){iv.i--;saveProfile();renderInterview()}}
   else if(a==='ivSkip'){const iv=S.profile.iv;if(iv.i<IQ.length-1){iv.i++;saveProfile();renderInterview()}else{S.ivOpen=false;saveProfile();renderInterview();parseProfile()}}
   else if(a==='ivNext'){if(!S.busy)ivNext()}
