@@ -19,7 +19,8 @@ services:
 
   app:
     build: .
-    image: stupeni:latest
+    # своя сборка по умолчанию; готовая версия из реестра — STUPENI_IMAGE=ghcr.io/dreferdula/raz_stup:<версия>
+    image: ${STUPENI_IMAGE:-stupeni:latest}
     env_file:
       - path: .env
         required: false

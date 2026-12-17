@@ -36,6 +36,11 @@ USER 10001
 
 ENV ENVIRONMENT=production \
     PORT=8000
+# версия сборки: её показывает /health — видно, какая версия запущена (задаётся в CD)
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
+LABEL org.opencontainers.image.source="https://github.com/dreferdula/raz_stup" \
+      org.opencontainers.image.description="Ступени: ИИ раскладывает большие цели на стратегии, этапы и план по дням"
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

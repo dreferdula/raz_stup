@@ -29,7 +29,7 @@
 | ИИ | Claude API: Sonnet 5.5 для стратегий, Haiku 5.5 для мелких запросов |
 | База | PostgreSQL 16, миграции Alembic (`db/schema.sql`) |
 | Тесты | pytest, Playwright, Locust |
-| Поставка | Docker, docker-compose, GitHub Actions; бэкапы, логи, Sentry |
+| Поставка | Docker, docker-compose, GitHub Actions (CI и CD в ghcr.io); бэкапы, логи, Sentry |
 
 ## Запуск целиком на своём компьютере (macOS)
 
@@ -58,6 +58,17 @@ uvicorn app.main:app --reload  # открой http://localhost:8000
 
 Для `DATABASE_URL` на Mac обычно подходит `postgresql+psycopg://localhost/stupeni`.
 Без `RESEND_API_KEY` в режиме `ENVIRONMENT=dev` письмо со ссылкой для входа печатается в терминал.
+
+## Готовая версия из реестра (CD)
+
+После каждого зелёного CI в `main` workflow `CD` публикует образ в GitHub Container Registry —
+`ghcr.io/dreferdula/raz_stup:latest` и версии вида `2026.12.17-42`. Запустить без сборки:
+
+```bash
+STUPENI_IMAGE=ghcr.io/dreferdula/raz_stup:latest docker compose up -d --no-build
+```
+
+Подробнее, включая откат на версию, — [docs/runbook.md](docs/runbook.md).
 
 ## Запуск в Docker
 
@@ -105,7 +116,7 @@ backend/
     services/      логика без ИИ: планировщик по дням, опыт и детекторы «!», отправка писем
     repo/          запросы к базе на SQL (схема — db/schema.sql)
   migrations/      миграции Alembic (0001–0004)
-  tests/           206 тестов: 113 без базы и 93 на PostgreSQL (`pytest -m db`)
+  tests/           225 тестов (`pytest -m db` — те, что на PostgreSQL)
 ```
 
 Веха M1 закрыта: промпты, планировщик и игровая логика перенесены на сервер,
@@ -147,7 +158,7 @@ psql -d stupeni -f db/test_schema.sql   # тестовые данные и пр�
 | 5. Разработка | готово |
 | 6. QA | автоматическая часть готова; юзабилити-тест — впереди |
 | 7. CI | готово, проверки обязательны для `main` |
-| 8. CD | ждёт выбора хостинга |
+| 8. CD | готово: проверенный образ в ghcr.io после каждого зелёного CI |
 | 9. DevOps | Docker, бэкапы, логи и мониторинг готовы |
 | 10. Эксплуатация | runbook и инструкция пользователя готовы |
 

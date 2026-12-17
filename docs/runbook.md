@@ -21,6 +21,33 @@ docker compose ps               # app и db — healthy, backup — running
 
 Описание API — `/docs` (Swagger) и `/redoc`.
 
+## 1а. Установка готовой версии (без сборки)
+
+Каждый зелёный CI в `main` публикует проверенный образ в GitHub Container Registry (workflow `CD`):
+
+| Тег | Что это |
+|---|---|
+| `ghcr.io/dreferdula/raz_stup:latest` | последняя проверенная версия |
+| `ghcr.io/dreferdula/raz_stup:2026.12.17-42` | версия по дате и номеру сборки — для отката |
+| `ghcr.io/dreferdula/raz_stup:sha-1a2b3c4` | точный коммит |
+
+Образ собран под amd64 и arm64 (в том числе Mac на Apple Silicon). Список версий — на странице репозитория,
+раздел Packages. Какая версия запущена, показывает `/health` (поле `version`).
+
+```bash
+export STUPENI_IMAGE=ghcr.io/dreferdula/raz_stup:latest
+docker compose pull app
+docker compose up -d --no-build
+curl -s localhost:8000/health        # "version": "2026.12.17-42"
+```
+
+**Откат** на предыдущую версию — то же самое с её тегом (миграции — см. раздел 3):
+
+```bash
+export STUPENI_IMAGE=ghcr.io/dreferdula/raz_stup:2026.12.16-37
+docker compose pull app && docker compose up -d --no-build
+```
+
 ## 2. Обновление
 
 ```bash
