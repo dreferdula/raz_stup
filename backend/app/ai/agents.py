@@ -43,7 +43,14 @@ class ChatTurn:
     text: str
 
 
-def strategist(ai: AIService, goal: GoalContext, profile: Profile | None, who: Caller) -> StrategistOut:
+def strategist(
+    ai: AIService,
+    goal: GoalContext,
+    profile: Profile | None,
+    who: Caller,
+    on_text: Callable[[str], None] | None = None,
+    on_retry: Callable[[], None] | None = None,
+) -> StrategistOut:
     out = ai.run(
         Agent.strategist,
         system=prompts.SYSTEM,
@@ -56,6 +63,8 @@ def strategist(ai: AIService, goal: GoalContext, profile: Profile | None, who: C
         # самое «думающее» решение — разные подходы, честные оценки, риски, связь с профилем. Не проверено
         # сравнением — не рискуем. Опыт: AI_EFFORT=low в .env и сравнить на одной цели.
         effort=None,
+        on_text=on_text,
+        on_retry=on_retry,
     )
     for s in out.strategies:
         if s.weeks == 0:

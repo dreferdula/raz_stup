@@ -103,3 +103,35 @@ def test_stream_errors_keep_texts_and_codes(env):  # noqa: F811
     # ошибки до начала — обычные коды HTTP
     other = env["c"].post("/api/goals", json={"title": "Цель без выбора", "weeks": 4, "hours_per_day": 1, "level": "Н"})
     assert env["c"].post(f"/api/goals/{other.json()['id']}/plan/stream").status_code == 409
+
+
+# --- стратегии потоком ------------------------------------------------------------------------
+
+
+def test_strategy_stream_parser():
+    from app.ai.stream_json import StrategyStream
+    from tests.test_plan_api import STRATS
+
+    p, ev = StrategyStream(), []
+    for i in range(0, len(STRATS), 5):
+        ev += p.feed(STRATS[i : i + 5])
+    assert ev[0] == {"type": "warning", "text": ""}
+    assert [e["strategy"]["name"] for e in ev if e["type"] == "strategy"] == ["S0", "S1", "S2"]
+    assert [e["index"] for e in ev if e["type"] == "strategy"] == [0, 1, 2]
+
+
+@pytest.mark.db
+def test_strategies_stream_then_saved_goal(env):  # noqa: F811
+    from tests.test_plan_api import STRATS
+
+    c = env["c"]
+    g = c.post("/api/goals", json={"title": "Найти первых 5 клиентов", "weeks": 6, "hours_per_day": 1, "level": "Н"})
+    env["llm"].replies.append(STRATS)
+    ev = events(c.post(f"/api/goals/{g.json()['id']}/strategies/stream"))
+    assert [e["type"] for e in ev] == ["warning", "strategy", "strategy", "strategy", "done"]
+    saved = ev[-1]["goal"]["strategies"]
+    assert [s["name"] for s in saved] == ["S0", "S1", "S2"] and all(s["id"] for s in saved)
+    assert c.get(f"/api/goals/{g.json()['id']}").json()["strategies"][0]["name"] == "S0"
+    # стратегия уже выбрана — обычная ошибка HTTP до начала потока
+    c.post(f"/api/goals/{g.json()['id']}/choose", json={"strategy_id": saved[0]["id"]})
+    assert c.post(f"/api/goals/{g.json()['id']}/strategies/stream").status_code == 409

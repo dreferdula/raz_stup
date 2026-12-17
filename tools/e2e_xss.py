@@ -56,12 +56,14 @@ async def main() -> int:
 
         await pg.fill("#gGoal", TAG + "Найти первых 5 клиентов")
         await pg.click("#gGo")
-        await pg.wait_for_timeout(1500)
+        await pg.wait_for_selector("[data-act=choose]", timeout=15000)  # стратегии пишутся потоком
+        await pg.wait_for_timeout(300)
         ok(await pg.locator("[data-act=choose]").count() == 3, "стратегии показаны")
         await fired(pg, "цель и стратегии")
 
         await pg.locator("[data-act=choose]").first.click()
-        await pg.wait_for_timeout(1800)
+        await pg.wait_for_selector("#planView .tt", timeout=15000)  # план пишется потоком
+        await pg.wait_for_timeout(300)
         await close_pops(pg)
         ok(await pg.locator("#planView .tt").count() >= 4, "план показан")
         await fired(pg, "план")
