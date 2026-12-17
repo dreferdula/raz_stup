@@ -146,7 +146,7 @@ def test_planner_prompt_and_task_normalization():
     assert "12 нед. × 1,5 ч. в день" in p
     t = out.stages[0].tasks[0]
     assert (t.minutes, t.difficulty, t.priority, t.impact) == (240, "mid", 3, 9)
-    assert llm.calls[0]["max_tokens"] == 12000  # план на 3 месяца занимал 7.5 тыс. токенов из прежних 8000
+    assert llm.calls[0]["max_tokens"] == 16000  # живой запуск: план — 8.6 тыс., из них 3.9 тыс. размышления
 
 
 def test_planner_without_stages_is_rejected_and_retried():
@@ -280,3 +280,17 @@ def test_map_dropped_for_other_formats():
 def test_unknown_icon_and_format_are_normalized():
     out = DecomposerOut.model_validate({"format": "diagram", "steps": [{**STEP, "icon": "rocket"}, STEP]})
     assert out.format == "checklist" and out.steps[0].icon == "check" and out.steps[1].icon == "list"
+
+
+def test_every_agent_leaves_room_for_thinking():
+    """У Haiku 5.5 размышления включены и входят в max_tokens: Стратег оборвался на 4000 (живой запуск)."""
+    import inspect
+
+    src = inspect.getsource(agents)
+    caps = [int(x) for x in __import__("re").findall(r"max_tokens=(\d+)", src)]
+    assert len(caps) == 6 and min(caps) >= 3000, caps
+    ai, llm = ai_with(
+        {"warning": "", "strategies": [{"name": "А", "idea": "и", "stages": ["э"], "weeks": 4, "load": 2, "score": 7}]}
+    )
+    agents.strategist(ai, GOAL, None, WHO)
+    assert llm.calls[0]["max_tokens"] == 10000
