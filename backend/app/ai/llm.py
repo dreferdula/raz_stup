@@ -35,7 +35,7 @@ class LLM(Protocol):
 
 
 class AnthropicLLM:
-    def __init__(self, client=None, timeout_s: float = 60.0):
+    def __init__(self, client=None, timeout_s: float = 90.0):
         if client is None:
             key = get_settings().anthropic_api_key.get_secret_value()
             if not key:
@@ -72,8 +72,10 @@ class FakeLLM:
         self.calls: list[dict] = []
 
     def complete(self, *, model: str, system: str, messages: list[Message], max_tokens: int) -> Completion:
-        self.calls.append({"model": model, "system": system, "messages": list(messages)})
+        self.calls.append({"model": model, "system": system, "messages": list(messages), "max_tokens": max_tokens})
         reply = self.replies.popleft()
         if isinstance(reply, Exception):
             raise reply
+        if isinstance(reply, Completion):
+            return reply
         return Completion(reply, input_tokens=100, output_tokens=len(reply) // 4 + 1)

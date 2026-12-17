@@ -74,7 +74,7 @@ def planner(
         schema=PlannerOut,
         user_id=who.user_id,
         tier=who.tier,
-        max_tokens=8000,
+        max_tokens=12000,  # живой запуск: план на 3 месяца — 7.5 тыс. токенов, у старого потолка 8000,
     )
 
 

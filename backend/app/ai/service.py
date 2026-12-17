@@ -215,6 +215,17 @@ class AIService:
                     record(False)
                     raise AIBadOutput(_short(err)) from err
                 retried = True
+                if out.stop_reason == "max_tokens":
+                    # ответ обрезан по длине: просить «исправить» его бесполезно — второй будет таким же длинным.
+                    # Повторяем заново с просьбой сжать; обрезанный ответ не отправляем — так быстрее и дешевле.
+                    messages = [
+                        Message(
+                            "user",
+                            prompt + "\n\nВажно: прошлый ответ не поместился в лимит длины и оборвался. "
+                            "Сделай ответ заметно короче: меньше пунктов и короче формулировки.",
+                        )
+                    ]
+                    continue
                 messages += [
                     Message("assistant", out.text),
                     Message(

@@ -48,6 +48,7 @@ def test_feedback_saved_and_emailed_to_author(env, author):  # noqa: F811
 
 def test_feedback_kept_when_mail_fails(env, author):  # noqa: F811
     author()
+
     class Broken:
         def send(self, mail):
             raise MailError("Resend недоступен")
