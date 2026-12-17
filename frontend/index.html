@@ -272,7 +272,20 @@ main{display:flex;flex-direction:column;gap:32px}
 .pvsk i{display:block;height:11px;border-radius:6px;margin:9px 0;background:linear-gradient(90deg,var(--soft) 25%,color-mix(in srgb,var(--line) 80%,var(--soft)) 50%,var(--soft) 75%);background-size:300% 100%;animation:pvShim 1.4s linear infinite}
 .pvsk i:nth-child(1){width:45%;height:14px}.pvsk i:nth-child(2){width:70%}.pvsk i:nth-child(3){width:60%}.pvsk i:nth-child(4){width:75%}
 @keyframes pvShim{from{background-position:100% 0}to{background-position:-100% 0}}
-@media (prefers-reduced-motion:reduce){.pvst.in,.pvst.in .pvt li,.pvsk i{animation:none}}
+.tw::after{content:"";display:inline-block;width:2px;height:1em;margin-left:2px;vertical-align:-.12em;background:var(--acc);animation:twBlink .8s steps(2,start) infinite}
+@keyframes twBlink{to{visibility:hidden}}
+.pop{animation:pvIn .35s cubic-bezier(.2,.8,.2,1) both}
+.pvst.in .pvt li{animation:none}.pvst.in .pvt li.pop{animation:pvIn .35s cubic-bezier(.2,.8,.2,1) both}
+.spvh{display:flex;align-items:center;gap:10px;font-size:15px;margin:0 0 12px;color:var(--mute)}
+.spvh b{margin-left:auto;font-weight:500;font-variant-numeric:tabular-nums;font-size:14px}
+.sc.spv.in{animation:pvIn .5s cubic-bezier(.2,.8,.2,1) both}
+.sc.spv .met{transition:opacity .4s}.sc.spv .hide{opacity:0;visibility:hidden}
+.sc.spv .bar i{transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.sc.spv .sn:empty,.sc.spv .si:empty{min-height:1.2em}
+.spsk{border-style:dashed;min-height:280px}
+.spsk i{display:block;height:12px;border-radius:6px;margin:12px 0;background:linear-gradient(90deg,var(--soft) 25%,color-mix(in srgb,var(--line) 80%,var(--soft)) 50%,var(--soft) 75%);background-size:300% 100%;animation:pvShim 1.4s linear infinite}
+.spsk i:nth-child(1){width:55%;height:16px}.spsk i:nth-child(2){width:90%}.spsk i:nth-child(3){width:80%}.spsk i:nth-child(4){width:65%}.spsk i:nth-child(5){width:75%}
+@media (prefers-reduced-motion:reduce){.pvst.in,.pvst.in .pvt li,.pvsk i,.spsk i,.pop,.sc.spv.in,.tw::after{animation:none}.sc.spv .bar i{transition:none}}
 .spin{width:20px;height:20px;border:3px solid var(--accs);border-top-color:var(--acc);border-radius:50%;animation:sp 1s linear infinite;flex:none}@keyframes sp{to{transform:rotate(360deg)}}
 </style>
 
@@ -901,39 +914,106 @@ function taskRow(t,child){
   return h+'</li>';
 }
 /* --- план по этапам по мере готовности (сервер присылает этапы потоком) --- */
-const PV_HINTS=['ИИ сначала продумывает план целиком — обычно 15–25 секунд. Потом этапы появятся по одному.','Смотрит на цель, срок и сколько часов в день у вас есть.','Разбивает стратегию на этапы и конкретные задачи.','Проверяет, что задачи укладываются в ваше время.'];
-function pvStage(st,i,anim){
-  const tasks=st.tasks.map((t,j)=>`<li style="--j:${j}"><span class="dot ${DIFF[t.difficulty]?DIFF[t.difficulty][1]:'y'}"></span><span>${esc(t.title)}</span><span class="m">${t.repeat?`${t.repeat} × ${mins(t.minutes)}`:mins(t.minutes)}</span></li>`).join('');
-  return `<li class="pvst${anim?' in':''}"><h3><span class="pvn">${i+1}</span>${esc(st.title)}</h3>${st.goal?`<p class="pvg">${esc(st.goal)}</p>`:''}<ul class="pvt">${tasks}</ul></li>`;
+/* --- «ИИ пишет вживую»: стратегии и план появляются по мере ответа модели, текст — с эффектом печати --- */
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const twCalm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+function twNew(goal){return{goal,items:[],head:'',queue:[],running:false,queued:0,shown:0,gen:0,hurry:false,done:false,retry:false,t0:Date.now()}}
+/* печатает text в el; если в очереди копятся элементы — быстрее, если ответ уже готов — совсем быстро */
+async function twType(pv,el,text,gen){
+  if(!el||!text)return;
+  if(twCalm()){el.textContent=text;return}
+  el.classList.add('tw');
+  for(let i=0;i<text.length;){
+    if(pv.gen!==gen){el.textContent=text;break}
+    i=Math.min(text.length,i+(pv.hurry?9:1+Math.floor(pv.queue.length*1.5)));el.textContent=text.slice(0,i);
+    await sleep(pv.hurry?10:24);
+  }
+  el.classList.remove('tw');
+}
+function twPush(pv,job){pv.queue.push(job);if(!pv.running)twRun(pv)}
+async function twRun(pv){pv.running=true;while(pv.queue.length){const job=pv.queue.shift();try{await job()}catch(e){console.warn(e)}}pv.running=false;(pv.idle||[]).splice(0).forEach(f=>f())}
+/* дождаться, пока допечатается показанное (ответ уже готов — печать ускоряется), но не дольше ms */
+function twIdle(pv,ms){if(!pv)return Promise.resolve();pv.hurry=true;if(!pv.running&&!pv.queue.length)return Promise.resolve();return Promise.race([new Promise(r=>(pv.idle=pv.idle||[]).push(r)),sleep(ms)])}
+function twReset(pv){pv.gen++;pv.queue.length=0;pv.items=[];pv.head='';pv.queued=0;pv.shown=0;pv.retry=true}
+/* мягко докрутить к новому элементу, только если человек смотрит на построение */
+function twFollow(box,el){if(!box||!el)return;const r=box.getBoundingClientRect();if(r.top<innerHeight&&r.bottom>0)el.scrollIntoView({block:'nearest',inline:'nearest',behavior:twCalm()?'auto':'smooth'})}
+function twTimer(pv,id){const el=$('#'+id);if(el&&pv)el.textContent=Math.round((Date.now()-pv.t0)/1000)+' с'}
+
+/* ---------- стратегии ---------- */
+const SPV_HINTS=['ИИ изучает цель, срок и ваш уровень.','Придумывает 3–4 принципиально разных подхода.','Честно оценивает каждый от 1 до 10 и ищет риски.'];
+const LOADN=['','Лёгкая','Средняя','Высокая'];
+function spvCard(p,s,i,typed){
+  // typed=false — карточка целиком (перерисовка); true — пустая заготовка под печать
+  const w=s.weeks||p.ctx.weeks,t=v=>typed?'':esc(v);
+  return `<article class="sc spv${typed?' in':''}" data-i="${i}"><div class="sct"><span class="let">${'ABCD'[i]||''}</span><h3 class="sn">${t(s.name)}</h3></div>
+  <p class="si">${t(s.idea)}</p><ol class="flow" aria-label="Схема стратегии">${typed?'':s.stages.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
+  <dl class="met${typed?' hide':''}"><div><dt>Оценка</dt><dd><b>${s.score}</b>/10<span class="bar"><i style="width:${typed?0:s.score*10}%"></i></span></dd></div><div><dt>Срок</dt><dd>≈ ${w} нед.</dd></div><div><dt>Нагрузка</dt><dd>${LOADN[s.load]||''}</dd></div></dl>
+  <p class="fit${typed&&!s.fit?' hide':''}"><b>Подходит:</b> <span class="sf">${t(s.fit)}</span></p><p class="risk${typed&&!s.risk?' hide':''}"><b>Риск:</b> <span class="sr">${t(s.risk)}</span></p></article>`;
+}
+async function spvTypeCard(pv,i){
+  const p=plan(),row=$('#spvRow'),gen=pv.gen,s=pv.items[i];if(!p||!row||!s)return;
+  pv.shown=i+1;row.querySelector('.spsk')?.insertAdjacentHTML('beforebegin',spvCard(p,s,i,true));
+  const c=row.querySelector(`.spv[data-i="${i}"]`);if(!c)return;twFollow($('#spvBox'),c);
+  await twType(pv,c.querySelector('.sn'),s.name,gen);
+  await twType(pv,c.querySelector('.si'),s.idea,gen);
+  const fl=c.querySelector('.flow');for(const x of s.stages){if(pv.gen!==gen)return;fl.insertAdjacentHTML('beforeend',`<li class="pop">${esc(x)}</li>`);await sleep(pv.hurry||twCalm()?0:140)}
+  const m=c.querySelector('.met');m.classList.remove('hide');await sleep(30);const bar=m.querySelector('.bar i');if(bar)bar.style.width=s.score*10+'%';
+  await twType(pv,c.querySelector('.sf'),s.fit,gen);
+  await twType(pv,c.querySelector('.sr'),s.risk,gen);
+}
+function spvHint(pv){
+  if(pv.retry&&!pv.items.length)return 'Ответ оборвался — ИИ подбирает стратегии заново.';
+  if(pv.items.length)return pv.done?'Готово — сейчас можно будет выбрать.':'Стратегии появляются по мере того, как ИИ их пишет.';
+  return SPV_HINTS[Math.min(SPV_HINTS.length-1,Math.floor((Date.now()-pv.t0)/4500))];
+}
+function spvHtml(p){
+  const pv=S.spv;
+  return `<div class="spvh" id="spvBox" aria-live="polite"><span class="spin"></span><span id="spvHint">${esc(spvHint(pv))}</span><b id="spvTime">${Math.round((Date.now()-pv.t0)/1000)} с</b></div>
+  ${pv.head?`<p class="warn">${esc(pv.head)}</p>`:''}<div class="srow" id="spvRow">${pv.items.slice(0,pv.shown).map((s,i)=>spvCard(p,s,i,false)).join('')}<article class="sc spsk" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></article></div>`;
+}
+function spvUpdate(){
+  const pv=S.spv;if(!pv)return;
+  for(;pv.queued<pv.items.length;pv.queued++){const i=pv.queued;twPush(pv,()=>spvTypeCard(pv,i))}
+  const h=$('#spvHint');if(h)h.textContent=spvHint(pv);
+}
+function spvTick(){const pv=S.spv;if(!pv||S.busy!=='strat'){clearInterval(S.spvTimer);S.spvTimer=null;return}twTimer(pv,'spvTime');const h=$('#spvHint');if(h&&!pv.items.length)h.textContent=spvHint(pv)}
+
+/* ---------- план ---------- */
+const PV_HINTS=['ИИ сначала продумывает план целиком — обычно 15–25 секунд. Потом начнёт писать этапы.','Смотрит на цель, срок и сколько часов в день у вас есть.','Разбивает стратегию на этапы и конкретные задачи.','Проверяет, что задачи укладываются в ваше время.'];
+function pvTaskLi(t,j,typed){return `<li class="${typed?'pop':''}" style="--j:${j}"><span class="dot ${DIFF[t.difficulty]?DIFF[t.difficulty][1]:'y'}"></span><span class="pvtn">${typed?'':esc(t.title)}</span><span class="m">${t.repeat?`${t.repeat} × ${mins(t.minutes)}`:mins(t.minutes)}</span></li>`}
+function pvStage(st,i,typed){
+  return `<li class="pvst${typed?' in':''}" data-i="${i}"><h3><span class="pvn">${i+1}</span><span class="pvtt">${typed?'':esc(st.title)}</span></h3><p class="pvg">${typed?'':esc(st.goal||'')}</p><ul class="pvt">${typed?'':st.tasks.map((t,j)=>pvTaskLi(t,j,false)).join('')}</ul></li>`;
+}
+async function pvTypeStage(pv,i){
+  const list=$('#pvList'),gen=pv.gen,st=pv.items[i];if(!list||!st)return;
+  pv.shown=i+1;list.insertAdjacentHTML('beforeend',pvStage(st,i,true));
+  const li=list.querySelector(`.pvst[data-i="${i}"]`);if(!li)return;twFollow($('.pvw'),$('#pvSkel')||li);
+  await twType(pv,li.querySelector('.pvtt'),st.title,gen);
+  if(st.goal)await twType(pv,li.querySelector('.pvg'),st.goal,gen);else li.querySelector('.pvg').remove();
+  const ul=li.querySelector('.pvt');
+  for(let j=0;j<st.tasks.length;j++){if(pv.gen!==gen)return;ul.insertAdjacentHTML('beforeend',pvTaskLi(st.tasks[j],j,true));
+    twFollow($('.pvw'),$('#pvSkel')||li);await twType(pv,ul.lastElementChild.querySelector('.pvtn'),st.tasks[j].title,gen);await sleep(pv.hurry||twCalm()?0:90)}
 }
 function pvHint(pv){
-  if(pv.retry&&!pv.stages.length)return 'Ответ оборвался — ИИ пишет план заново. Это займёт ещё немного времени.';
-  if(pv.summary)return pv.summary;
+  if(pv.retry&&!pv.items.length)return 'Ответ оборвался — ИИ пишет план заново. Это займёт ещё немного времени.';
+  if(pv.head)return pv.head;
   return PV_HINTS[Math.min(PV_HINTS.length-1,Math.floor((Date.now()-pv.t0)/6000))];
 }
 function previewHtml(name){
-  const pv=S.preview;pv.shown=pv.stages.length;
-  const sec=Math.round((Date.now()-pv.t0)/1000);
-  return `<div class="pvw" aria-live="polite"><div class="pvh"><span class="spin"></span><span>Строю план по стратегии «${esc(name)}»</span><b id="pvTime">${sec} с</b></div><p class="pvs${pv.summary?' sum':''}" id="pvHint">${esc(pvHint(pv))}</p><ol class="pvl" id="pvList">${pv.stages.map((st,i)=>pvStage(st,i,false)).join('')}</ol>${pv.done?'':'<div class="pvsk" id="pvSkel" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'}</div>`;
+  const pv=S.preview;
+  return `<div class="pvw" aria-live="polite"><div class="pvh"><span class="spin"></span><span>Строю план по стратегии «${esc(name)}»</span><b id="pvTime">${Math.round((Date.now()-pv.t0)/1000)} с</b></div><p class="pvs${pv.head?' sum':''}" id="pvHint">${esc(pvHint(pv))}</p><ol class="pvl" id="pvList">${pv.items.slice(0,pv.shown).map((st,i)=>pvStage(st,i,false)).join('')}</ol>${pv.done&&!pv.running?'':'<div class="pvsk" id="pvSkel" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'}</div>`;
 }
-/* новые этапы добавляются в список по одному, без перерисовки уже показанных — иначе анимация начиналась бы заново */
 function previewUpdate(){
-  const pv=S.preview,list=$('#pvList');if(!pv)return;
-  if(!list){render();return}
-  if(pv.stages.length<pv.shown){list.innerHTML='';pv.shown=0}
-  const grew=pv.stages.length>pv.shown;
-  for(let i=pv.shown;i<pv.stages.length;i++)list.insertAdjacentHTML('beforeend',pvStage(pv.stages[i],i,true));
-  pv.shown=pv.stages.length;
-  const hint=$('#pvHint');if(hint){hint.textContent=pvHint(pv);hint.classList.toggle('sum',!!pv.summary)}
-  if(pv.done){const sk=$('#pvSkel');if(sk)sk.remove()}
-  // если человек смотрит на построение — мягко докручиваем, чтобы новый этап был виден; если ушёл читать выше — не трогаем
-  const w=$('.pvw'),last=$('#pvSkel')||list.lastElementChild;
-  if(w&&last&&grew){const r=w.getBoundingClientRect();if(r.top<innerHeight&&r.bottom>0)last.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}
+  const pv=S.preview;if(!pv)return;
+  if(!$('#pvList')){render();return}
+  if(pv.head&&!pv.headTyped){pv.headTyped=true;const gen=pv.gen,h=$('#pvHint');twPush(pv,async()=>{if(h){h.classList.add('sum');await twType(pv,h,pv.head,gen)}})}
+  for(;pv.queued<pv.items.length;pv.queued++){const i=pv.queued;twPush(pv,()=>pvTypeStage(pv,i))}
+  if(pv.retry&&!pv.items.length){$('#pvList').innerHTML='';const h=$('#pvHint');if(h){h.classList.remove('sum');h.textContent=pvHint(pv)}}
 }
 function previewTick(){
   const pv=S.preview;if(!pv||S.busy!=='plan'){clearInterval(S.pvTimer);S.pvTimer=null;return}
-  const el=$('#pvTime');if(el)el.textContent=Math.round((Date.now()-pv.t0)/1000)+' с';
-  if(!pv.summary&&!pv.stages.length){const h=$('#pvHint');if(h)h.textContent=pvHint(pv)}
+  twTimer(pv,'pvTime');
+  if(!pv.head&&!pv.items.length){const h=$('#pvHint');if(h)h.textContent=pvHint(pv)}
 }
 function renderPlan(){
   const el=$('#planView'),p=plan();
@@ -945,7 +1025,9 @@ function renderPlan(){
   h+=`<section class="goal"><p class="kick">Цель</p><h1>${esc(p.goal)}</h1><div class="ctx"><span>Срок: ${p.ctx.weeks} нед., до ${fmtL.format(dl)}</span><span>${hrs(p.ctx.hours)} ч в день</span><span>${esc(p.ctx.level)}</span>${p.ctx.hard?`<span>Тяжело: ${esc(p.ctx.hard)}</span>`:''}</div>${p.warning?`<p class="warn">${esc(p.warning)}</p>`:''}</section>`;
   h+=`<section><div class="sh"><h2>Стратегии</h2><p>${p.chosen?'План собран по выбранной. Остальные — запасные варианты.':'Выберите подход, который вам ближе, — под него соберётся план.'}</p></div>`;
   if(S.confirm&&S.confirm.type==='strat')h+=`<div class="confirm">План будет собран заново по другой стратегии, отметки о выполнении сбросятся.<button class="btn pri sm" data-act="yes">Пересобрать</button><button class="btn sm" data-act="no">Отмена</button></div>`;
-  h+=`<div class="srow">${p.strategies.map((s,i)=>stratCard(p,s,i)).join('')}</div></section>`;
+  if(S.busy==='strat'&&S.spv&&S.spv.goal===p.id)h+=spvHtml(p)+'</section>';
+  else if(!p.strategies.length&&!p.demo&&SRV.on)h+=`<div class="empty">${esc(S.stratErr&&S.stratErr.goal===p.id?S.stratErr.msg:'Стратегии для этой цели ещё не подобраны.')} <button class="btn pri sm" data-act="restrat"${S.busy?' disabled':''}>Подобрать стратегии</button></div></section>`;
+  else h+=`<div class="srow">${p.strategies.map((s,i)=>stratCard(p,s,i)).join('')}</div></section>`;
   h+=`<section class="plan">`;
   if(S.busy==='plan'&&S.preview&&S.preview.goal===p.id){const st=p.strategies.find(s=>s.id===S.pending);h+=previewHtml(st?st.name:'')}
   else if(S.busy==='plan'){const st=p.strategies.find(s=>s.id===S.pending);h+=`<div class="loading"><span class="spin"></span><span>Раскладываю «${esc(st?st.name:'')}» на этапы и задачи… <span id="ldn"></span></span></div>`}
@@ -1282,37 +1364,58 @@ const SRV={
     const goal=str($('#gGoal').value,400);if(goal.length<8){gStatus('Опишите цель чуть подробнее — хотя бы одним предложением.');return}
     const lv=document.querySelector('[name=lvl]:checked');
     const body={title:goal,weeks:+$('#gWeeks').value,hours_per_day:+$('#gHours').value,level:lv?lv.value:'Новичок',hard_text:str($('#gHard').value,200)};
-    $('#gGo').disabled=true;S.busy='strat';gStatus('Анализирую цель и подбираю стратегии…');
-    try{const g=await SRV.api('POST','/api/goals',body);
-      try{await SRV.api('POST',`/api/goals/${g.id}/strategies`)}catch(err){S.plans.unshift(SRV.goal(g));S.cur=g.id;throw err}
-      S.cur=g.id;await SRV.load(g.id);S.composing=false;SRV.refreshMe();S.err='';S.open={};$('#goalForm').reset();qReset();gStatus('');window.scrollTo(0,0)}
-    catch(err){SRV.fail(err,gStatus)}
-    finally{S.busy=null;$('#gGo').disabled=false;render()}
+    $('#gGo').disabled=true;S.busy='goal';gStatus('Сохраняю цель…');let g;
+    try{g=await SRV.api('POST','/api/goals',body)}
+    catch(err){S.busy=null;$('#gGo').disabled=false;SRV.fail(err,gStatus);render();return}
+    // цель сохранена — сразу показываем её экран, стратегии пишутся на глазах
+    S.plans=[SRV.goal(g),...S.plans.filter(x=>x.id!==g.id)];S.cur=g.id;S.composing=false;S.profView=false;S.err='';S.open={};
+    try{localStorage.setItem(LS+'.srvcur',g.id)}catch{}
+    $('#goalForm').reset();qReset();gStatus('');$('#gGo').disabled=false;window.scrollTo(0,0);
+    await SRV.makeStrats(g.id)
   },
   async buildPlan(sid){
     const p=plan();if(!p||p.demo)return;S.pending=sid;S.err='';
-    S.preview={goal:p.id,stages:[],summary:'',retry:false,done:false,shown:0,t0:Date.now()};
+    const pv=S.preview=twNew(p.id);
     clearInterval(S.pvTimer);S.pvTimer=setInterval(previewTick,1000);setBusy('plan');
-    setTimeout(()=>{const w=$('.pvw');if(w)w.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})},60);
+    setTimeout(()=>{const w=$('.pvw');if(w)w.scrollIntoView({behavior:twCalm()?'auto':'smooth',block:'start'})},60);
     try{await SRV.api('POST',`/api/goals/${p.id}/choose`,{strategy_id:sid,confirm:true});
-      if(!(await SRV.api('GET',`/api/goals/${p.id}/plan`)).stages.length)await SRV.planStream(p.id);
+      if(!(await SRV.api('GET',`/api/goals/${p.id}/plan`)).stages.length){
+        await SRV.ndjson(`/api/goals/${p.id}/plan/stream`,ev=>{
+          if(S.preview!==pv)return;
+          if(ev.type==='summary')pv.head=ev.text;
+          else if(ev.type==='stage')pv.items[ev.index]=ev.stage;
+          else if(ev.type==='reset'){twReset(pv);pv.headTyped=false}
+          else if(ev.type==='done')pv.done=true;
+          const q=plan();if(q&&q.id===p.id&&!S.composing&&!S.profView)previewUpdate()});
+        await twIdle(pv,4000)}
       await SRV.load(p.id,true);S.open={};SRV.refreshMe()}
     catch(e){if(e&&e.code==='auth')return;S.err=e.detail||'Не получилось построить план. Попробуйте ещё раз.'}
-    finally{S.busy=null;S.pending=null;S.preview=null;clearInterval(S.pvTimer);S.pvTimer=null;render()}
+    finally{pv.gen++;S.busy=null;S.pending=null;S.preview=null;clearInterval(S.pvTimer);S.pvTimer=null;render()}
   },
-  /* план потоком: строки JSON — summary, stage, reset, done или error */
-  async planStream(id){
-    const r=await fetch(`/api/goals/${id}/plan/stream`,{method:'POST',credentials:'same-origin'});
+  /* стратегии потоком: цель уже создана, карточки появляются по мере ответа модели */
+  async makeStrats(id){
+    const pv=S.spv=twNew(id);S.stratErr=null;S.busy='strat';
+    clearInterval(S.spvTimer);S.spvTimer=setInterval(spvTick,1000);render();
+    try{
+      await SRV.ndjson(`/api/goals/${id}/strategies/stream`,ev=>{
+        if(S.spv!==pv)return;
+        if(ev.type==='warning')pv.head=ev.text;
+        else if(ev.type==='strategy')pv.items[ev.index]=ev.strategy;
+        else if(ev.type==='reset'){twReset(pv);const r=$('#spvRow');if(r)r.querySelectorAll('.spv').forEach(x=>x.remove())}
+        else if(ev.type==='done')pv.done=true;
+        const q=plan();if(q&&q.id===id&&!S.composing&&!S.profView)spvUpdate()});
+      await twIdle(pv,4000);await SRV.load(id);SRV.refreshMe()}
+    catch(e){if(e&&e.code==='auth')return;S.stratErr={goal:id,msg:e.detail||'Не получилось подобрать стратегии. Попробуйте ещё раз.'}}
+    finally{pv.gen++;S.busy=null;S.spv=null;clearInterval(S.spvTimer);S.spvTimer=null;render()}
+  },
+  /* ответ потоком: по строке JSON на событие; {"type":"error"} — как ошибка обычного запроса */
+  async ndjson(path,onEvent){
+    const r=await fetch(path,{method:'POST',credentials:'same-origin'});
     if(r.status===401){SRV.showLogin();throw Object.assign(new Error('auth'),{code:'auth'})}
     if(!r.ok){let d=null;try{d=await r.json()}catch{}throw Object.assign(new Error('http'),{code:'http',status:r.status,detail:d&&typeof d.detail==='string'?d.detail:''})}
     const handle=line=>{if(!line.trim())return;const ev=JSON.parse(line);
       if(ev.type==='error')throw Object.assign(new Error('http'),{code:'http',status:ev.status,detail:ev.detail||''});
-      const pv=S.preview;if(!pv||pv.goal!==id)return;
-      if(ev.type==='summary')pv.summary=ev.text;
-      else if(ev.type==='stage')pv.stages[ev.index]=ev.stage;
-      else if(ev.type==='reset'){pv.stages=[];pv.summary='';pv.retry=true}
-      else if(ev.type==='done')pv.done=true;
-      if(plan()&&plan().id===id&&!S.composing&&!S.profView)previewUpdate()};
+      onEvent(ev)};
     if(!r.body||!r.body.getReader){(await r.text()).split('\n').forEach(handle);return}
     const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
     for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
@@ -1369,6 +1472,7 @@ const SRV={
     const planAct=['yes','diff','off'].includes(a);if(planAct&&(!p||p.demo))return;
     const stop=()=>{e.preventDefault();e.stopImmediatePropagation()};
     if(a==='yes'&&S.confirm&&S.confirm.type==='del'){stop();S.confirm=null;SRV.run(async()=>{await SRV.api('DELETE',`/api/goals/${p.id}`);S.cur=null;await SRV.reloadAll()},'Цель удалена')}
+    else if(a==='restrat'){stop();if(p&&!p.demo&&!S.busy)SRV.makeStrats(p.id)}
     else if(a==='diff'){stop();const v=b.dataset.v;const f=findT(p,id);SRV.run(async()=>{await SRV.api('PATCH',`/api/tasks/${id}`,{my_difficulty:f&&f.t.my===v?null:v});await SRV.load(p.id)})}
     else if(a==='off'){stop();const v=Number(b.dataset.v),o=new Set(p.off||[]);o.has(v)?o.delete(v):o.add(v);if(o.size>=7){toast('Нужен хотя бы один рабочий день');return}
       p.off=[...o];render();SRV.run(async()=>{await SRV.api('PATCH',`/api/goals/${p.id}`,{days_off:[...o]});await SRV.load(p.id)})}
@@ -1581,7 +1685,8 @@ function stats(p){
   return{n:evs.length,streak,hard:evs.filter(e=>e.diff==='hard').length,on:evs.filter(e=>e.on).length,uses:evs.filter(e=>e.us).length,pct:all.length?all.filter(isDone).length/all.length*100:0,evs};
 }
 function evaluate(p){
-  if(!p||!p.stages||!p.chosen)return;
+  // у пользователя сервера пример плана не выдаёт достижений и предупреждений — они всплывали поверх его целей
+  if(!p||!p.stages||!p.chosen||(p.demo&&(SRV.on||P===null)))return;  // P===null — сборка для сервера, промптов в ней нет
   const L=ensureLog(p),g=gameOf(p),tk=key(new Date()),wk=`${tk.slice(0,7)}-${Math.floor((new Date().getDate()-1)/7)}`;
   const once=(id,pop)=>{if(g.seen[id])return;g.seen[id]=tk;queuePop(pop)};
   const ach=(id,t,d,xp=30)=>{if(g.ach[id])return;g.ach[id]=tk;g.xp+=xp;queuePop({kind:'ach',title:t,text:d,xp})};
