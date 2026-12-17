@@ -16,17 +16,22 @@ from app.ai.llm import AIUnavailable
 from app.ai.service import AIBadOutput, AILimitExceeded
 from app.api import auth, game, goals, health, plan, profile
 from app.config import get_settings
+from app.observability import RequestLog, configure_logging, init_sentry
 from app.security import SecurityHeaders
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    anyio.to_thread.current_default_thread_limiter().total_tokens = get_settings().threadpool_size
+    s = get_settings()
+    anyio.to_thread.current_default_thread_limiter().total_tokens = s.threadpool_size
+    if s.environment != "test":  # в тестах логами управляет pytest
+        configure_logging(s.log_format, s.log_level)
     yield
 
 
 def create_app() -> FastAPI:
     s = get_settings()
+    init_sentry(s.sentry_dsn.get_secret_value(), s.environment, s.app_version)
     app = FastAPI(
         lifespan=lifespan,
         title="Ступени API",
@@ -34,6 +39,7 @@ def create_app() -> FastAPI:
         description="Цель → стратегии → этапы → задачи на каждый день.",
     )
     app.add_middleware(SecurityHeaders, production=s.environment == "production", index_path=frontend_index)
+    app.add_middleware(RequestLog)
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(goals.router)

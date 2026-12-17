@@ -9,7 +9,8 @@ from app.config import get_settings
 
 config = context.config
 if config.config_file_name:
-    fileConfig(config.config_file_name)
+    # не отключать логгеры приложения, созданные до миграций (иначе после alembic они молчат)
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 url = get_settings().database_url
 
