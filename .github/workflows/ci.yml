@@ -80,6 +80,7 @@ jobs:
       ENVIRONMENT: test
       APP_URL: http://127.0.0.1:8090
       CHROME: /usr/bin/google-chrome
+      FEEDBACK_TO: author@example.com
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -98,7 +99,7 @@ jobs:
           python tools/e2e_server.py 8090 > e2e_server.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8090/health && exit 0; sleep 1; done
           cat e2e_server.log; exit 1
-      - name: 21 шаг в Chrome
+      - name: Основной сценарий в Chrome (22 шага)
         run: python tools/e2e_flow.py
       - name: Проверка XSS — «ИИ» подмешивает HTML в каждую строку ответа
         # отдельный сервер на своём порту: не зависит от остановки первого

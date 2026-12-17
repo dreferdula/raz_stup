@@ -45,6 +45,9 @@ class Settings(BaseSettings):
     sentry_dsn: SecretStr = SecretStr("")
     log_format: str = "json"  # json | text
     log_level: str = "INFO"
+    # обратная связь (задача #26): куда присылать письма с отзывами; пусто — только сохранять в базе
+    feedback_to: str = ""
+    feedback_per_hour: int = 5
 
     @property
     def cookie_secure(self) -> bool:

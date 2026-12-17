@@ -238,6 +238,17 @@ CREATE TABLE ai_requests (
 );
 CREATE INDEX ai_requests_user_day_idx ON ai_requests (user_id, created_at);
 
+-- ---------- обратная связь из приложения ----------
+CREATE TABLE feedback (
+    id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind        text NOT NULL CHECK (kind IN ('bug', 'idea', 'other')),
+    text        text NOT NULL CHECK (length(text) BETWEEN 1 AND 2000),
+    emailed     boolean NOT NULL DEFAULT false,               -- ушло ли письмо автору
+    created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX feedback_user_idx ON feedback (user_id, created_at);
+
 -- ---------- подписка ----------
 CREATE TABLE subscriptions (
     user_id            uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
