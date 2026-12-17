@@ -199,6 +199,18 @@ class AIService:
                 record(True)
                 return result
             except (BadJSON, ValidationError) as err:
+                # причина повтора — в лог: только тип ошибки, место в схеме и цифры, без текста ответа
+                log.warning(
+                    "ai_retry" if attempt == 1 else "ai_bad_output",
+                    extra={
+                        "agent": agent.value,
+                        "model": model,
+                        "reason": _short(err),
+                        "stop_reason": out.stop_reason,
+                        "output_tokens": out.output_tokens,
+                        "max_tokens": max_tokens,
+                    },
+                )
                 if attempt == 2:
                     record(False)
                     raise AIBadOutput(_short(err)) from err

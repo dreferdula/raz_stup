@@ -2,7 +2,7 @@
 
     python -m app.ai_report                       # последние 7 дней
     python -m app.ai_report --days 1
-    python -m app.ai_report --price claude-haiku-5-5=1:5 --price claude-sonnet-5-5=3:15
+    python -m app.ai_report --price claude-haiku-5-5=0.1:0.5 --price claude-sonnet-5-5=2:10
 
 В Docker: docker compose exec app python -m app.ai_report
 

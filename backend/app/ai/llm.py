@@ -27,6 +27,7 @@ class Completion:
     text: str
     input_tokens: int
     output_tokens: int
+    stop_reason: str = "end_turn"  # max_tokens — ответ обрезан по лимиту длины
 
 
 class LLM(Protocol):
@@ -58,7 +59,9 @@ class AnthropicLLM:
         except anthropic.APIError as e:
             raise AIUnavailable(type(e).__name__) from e
         text = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
-        return Completion(text, resp.usage.input_tokens, resp.usage.output_tokens)
+        return Completion(
+            text, resp.usage.input_tokens, resp.usage.output_tokens, getattr(resp, "stop_reason", None) or "end_turn"
+        )
 
 
 class FakeLLM:
