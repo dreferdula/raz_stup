@@ -50,6 +50,7 @@ def strategist(ai: AIService, goal: GoalContext, profile: Profile | None, who: C
         schema=StrategistOut,
         user_id=who.user_id,
         tier=who.tier,
+        max_tokens=10000,  # живой запуск: ответ оборвался на 4000 — размышления модели съели половину
     )
     for s in out.strategies:
         if s.weeks == 0:
@@ -74,7 +75,7 @@ def planner(
         schema=PlannerOut,
         user_id=who.user_id,
         tier=who.tier,
-        max_tokens=12000,  # живой запуск: план на 3 месяца — 7.5 тыс. токенов, у старого потолка 8000,
+        max_tokens=16000,  # живой запуск: план — 8.6 тыс. токенов, из них 3.9 тыс. размышления
     )
 
 
@@ -96,7 +97,7 @@ def decomposer(
         schema=DecomposerOut,
         user_id=who.user_id,
         tier=who.tier,
-        max_tokens=3000,
+        max_tokens=6000,
     )
 
 
@@ -111,7 +112,7 @@ def profiler(ai: AIService, answers: list[InterviewAnswer], about: str, who: Cal
         schema=ProfilerOut,
         user_id=who.user_id,
         tier=who.tier,
-        max_tokens=2000,
+        max_tokens=6000,
     )
 
 
@@ -123,7 +124,7 @@ def interviewer(ai: AIService, question: str, answer: str, who: Caller) -> Inter
         schema=InterviewerOut,
         user_id=who.user_id,
         tier=who.tier,
-        max_tokens=300,
+        max_tokens=3000,
     )
 
 
@@ -155,5 +156,5 @@ def assistant(
         schema=AssistantOut,
         user_id=who.user_id,
         tier=who.tier,
-        max_tokens=1500,
+        max_tokens=4000,
     )

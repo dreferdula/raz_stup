@@ -162,7 +162,7 @@ class AIService:
         schema: type[T],
         user_id: UUID | None = None,
         tier: str = "free",
-        max_tokens: int = 4000,
+        max_tokens: int = 6000,
     ) -> T:
         if user_id is not None:
             limit = daily_limit(tier)
