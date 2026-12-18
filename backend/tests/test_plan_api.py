@@ -229,13 +229,14 @@ def test_schedule_days_and_planned_items(env):
     s = r.json()
     assert s["cap"] == 60 and s["days"][0]["date"] == str(MON)
     first = [i["title"] for i in s["days"][0]["items"]]
-    # 40 мин + заглядываем вперёд: сложная на 90 и пост на 30 не влезают, разовая на 10 влезает;
-    # внутри дня средняя идёт раньше лёгкой
-    assert first == ["Разовый повтор", "Описать услугу"]
+    # строго в порядке плана: после 40 мин следующая — сложная на 90, она не влезает, и день закрыт;
+    # разовая на 10 мин стоит в плане ниже и не обгоняет её
+    assert first == ["Описать услугу"]
+    assert [i["title"] for i in s["days"][1]["items"]] == ["Найти клиентов среди знакомых"]
     assert all(date.fromisoformat(d["date"]).isoweekday() != 7 for d in s["days"])  # воскресенье выходной
     with env["db"].connect() as c:
         rows = c.execute(text("SELECT day, instance_no FROM planned_items")).all()
-    assert rows == [(MON, 0), (MON, 0)]
+    assert rows == [(MON, 0)]
     # отметили в запланированный день — засчитано как «точно по плану»
     t = task_by(plan, "Описать услугу")
     assert env["c"].post(f"/api/tasks/{t['id']}/done", json={"done_on": str(MON)}).json()["was_planned"] is True

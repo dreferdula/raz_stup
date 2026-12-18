@@ -1,19 +1,18 @@
 """Расписание задач по дням. Перенос schedule() из прототипа один в один.
 
 ИИ решает, ЧТО делать (этапы и задачи), этот код решает, КОГДА. Правила:
+- задачи идут строго в порядке плана: этап за этапом, внутри этапа — как их расставил Планировщик.
+  Если следующая задача не влезает в день, день закрывается: задачи не перескакивают друг друга
+  (юзабилити-тест, У1: перестановки по сложности и приоритету сбивали с толку);
 - в день не больше выбранного времени; первая задача дня встаёт, даже если она длиннее;
-- не больше одной сложной задачи в день, в дне сложные идут первыми;
+- не больше одной сложной задачи в день; сложность видна цветом, порядок она не меняет;
 - выходные пропускаются;
-- смотрим вперёд не дальше 4 задач и только в пределах текущего этапа, чтобы не перескакивать этапы;
 - повторяющиеся задачи возвращаются через заданное число дней; обычная задача может встать
-  в день, где пока только повторы, даже с небольшим перебором, иначе привычки блокировали бы её;
-- «сэндвич»: задача, которая тренирует слабую сторону, не ставится первой в дне.
+  в день, где пока только повторы, даже с небольшим перебором, иначе привычки блокировали бы её.
 """
 
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
-
-RANK = {"hard": 0, "mid": 1, "easy": 2}
 
 
 @dataclass
@@ -44,9 +43,11 @@ class Item:
     parent: Task | None = None
     next_date: date | None = None
     rec: bool = False
+    order: int = 0  # место задачи в плане
 
     @property
     def trains(self) -> str:
+        """Какую слабую сторону прокачивает задача (у шага — от родителя); нужно игре и журналу."""
         return self.task.trains or (self.parent.trains if self.parent else "")
 
 
@@ -73,13 +74,12 @@ def js_weekday(d: date) -> int:
 
 
 def leaves(stages: list[Stage]) -> list[Item]:
-    out = []
+    """Задачи в порядке плана; подзадачи встают на место родителя."""
+    out: list[Item] = []
     for si, s in enumerate(stages):
-        for t in sorted(s.tasks, key=lambda t: t.priority or 2):  # sorted устойчив, как sort в JS
-            if t.sub:
-                out += [Item(u, si, parent=t) for u in t.sub]
-            else:
-                out.append(Item(t, si))
+        for t in s.tasks:
+            for u in t.sub or [t]:
+                out.append(Item(u, si, parent=t if t.sub else None, order=len(out)))
     return out
 
 
@@ -137,27 +137,16 @@ def schedule(stages: list[Stage], hours_per_day: float, days_off: list[int], tod
             else:
                 i += 1
 
-        i = 0
-        while i < len(q) and i < 4 and day.used < cap:
-            x = q[i]
-            if i > 0 and x.stage_index != q[0].stage_index:
-                break
-            if day.fits_q(x):
-                day.put(x)
-                q.pop(i)
-                if x.task.repeat and x.k + 1 < x.task.repeat:
-                    rec.append(replace(x, k=x.k + 1, next_date=d + timedelta(days=x.task.gap), rec=True))
-            else:
-                i += 1
+        # строго по порядку плана: следующая задача не влезает — день закрыт
+        while q and day.used < cap and day.fits_q(q[0]):
+            x = q.pop(0)
+            day.put(x)
+            if x.task.repeat and x.k + 1 < x.task.repeat:
+                rec.append(replace(x, k=x.k + 1, next_date=d + timedelta(days=x.task.gap), rec=True))
 
         items = day.items
         if items or d == today:
-            items.sort(key=lambda x: RANK.get(x.task.difficulty, 1))
-            if len(items) > 1 and items[0].trains:
-                j = next((n for n, x in enumerate(items) if not x.trains), -1)
-                if j > 0:
-                    w = items.pop(0)
-                    items.insert(j, w)
+            items.sort(key=lambda x: x.order)
             days.append(Day(d, items, day.used, cap))
         d += timedelta(days=1)
 

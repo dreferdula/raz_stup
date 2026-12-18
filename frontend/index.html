@@ -182,14 +182,15 @@ main{display:flex;flex-direction:column;gap:32px}
   <h1>Мой профиль</h1>
   <p class="lead">ИИ опирается на профиль, когда выбирает стратегии, решает, какие задачи для вас сложные, и подбирает размер шагов.</p>
   <div id="ivBox"></div>
-  <details class="free" id="freeBox"><summary>Или расскажите о себе в свободной форме</summary>
+  <div class="free" id="freeBox"><h2 class="freeh">Или расскажите о себе своими словами</h2>
+  <p class="freesub">Можно вместо интервью или вдобавок к нему. Нажмите на подсказку — она добавится в текст, останется дописать.</p>
   <textarea id="pAbout" maxlength="4000" placeholder="Например: работаю дизайнером, хорошо делаю визуал и быстро осваиваю программы. Тяжело даются звонки и продажи, в маркетинге почти не разбираюсь. Часто бросаю проекты через пару недель. Лучше всего работается вечером."></textarea>
   <div id="micLive" aria-live="polite"></div>
-  <div class="phints"><button data-act="phint">Чем я занимаюсь</button><button data-act="phint">В чём я силён</button><button data-act="phint">Что мне даётся тяжело</button><button data-act="phint">Что я часто не доделываю</button><button data-act="phint">Когда мне лучше работается</button></div>
+  <div class="phints"><button data-act="phint">Чем я занимаюсь</button><button data-act="phint">В чём я силён</button><button data-act="phint">Что мне даётся тяжело</button><button data-act="phint">Что я часто не доделываю</button><button data-act="phint">Когда мне лучше работается</button><button data-act="phint">Что меня мотивирует</button><button data-act="phint">Что сбивает меня с плана</button></div>
   <div class="acts">
     <button class="btn mic" data-act="mic" data-target="pAbout" id="micBtn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg><span>Надиктовать</span></button>
   </div>
-  </details>
+  </div>
   <div class="acts" style="margin-top:14px">
     <button class="btn pri" data-act="parseProfile" id="pGo">Собрать профиль с ИИ</button>
     <button class="btn" data-act="exProfile">Пример профиля</button>
@@ -306,6 +307,14 @@ aside{position:sticky;top:90px;align-self:start;max-height:calc(100vh - 110px);d
 .day li:first-child{border-top:0}.day li input{margin:2px 0 0;width:18px;height:18px;accent-color:var(--acc);flex:none}.day li .dot{margin-top:4px;width:10px;height:10px}
 .dn{flex:1}.dn small{display:block;color:var(--mute);font-size:12.5px}.dn em{font-style:normal;color:var(--mute)}.dm{color:var(--mute);font-size:13px;white-space:nowrap}
 .day li.ok .dn{text-decoration:line-through;color:var(--mute)}
+.day li[class*="lv-"]{padding-left:10px;border-left:3px solid transparent}.day li.ok[class*="lv-"]{border-left-style:dotted}.day li.lv-g{border-left-color:var(--g)}.day li.lv-y{border-left-color:var(--y)}.day li.lv-r{border-left-color:var(--r)}
+.dlegend{font-size:12.5px;color:var(--mute);margin:-4px 0 12px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}.dlegend span{display:inline-flex;align-items:center;gap:4px}.dlegend span::before{content:"";width:3px;height:12px;border-radius:2px;background:currentColor}.dlegend .lv-g::before{background:var(--g)}.dlegend .lv-y::before{background:var(--y)}.dlegend .lv-r::before{background:var(--r)}
+.spl{flex:none;display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:none;border-radius:99px;padding:4px 10px;margin-right:10px;font-size:13px;color:var(--mute);min-height:32px;white-space:nowrap}
+.spl svg{width:15px;height:15px}.spl:hover,.spl:focus-visible{color:var(--acc);border-color:var(--acc)}.spl.hot{color:var(--acc);border-color:var(--acc);background:var(--accs)}.spl:disabled{opacity:.55}
+.sptip{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:0 12px 12px;padding:10px 12px;border-radius:10px;background:var(--accs);font-size:14px}.sptip p{margin:0}.sptip .btn{flex:none;white-space:nowrap}
+@media (max-width:560px){.spl{padding:5px 9px;margin-right:6px}.sptip{flex-direction:column;align-items:flex-start}
+  /* на телефоне время и оценка уходят под название, иначе название сжимается до слова в строке */
+  .tt{flex-wrap:wrap;row-gap:2px}.tt .tn{flex:1 1 calc(100% - 26px)}.tt .tm{margin-left:22px}}
 .big{color:var(--r);font-size:12.5px}
 .more{font-size:14px;color:var(--mute);text-align:center;padding:8px}
 </style>
@@ -338,7 +347,7 @@ aside{position:sticky;top:90px;align-self:start;max-height:calc(100vh - 110px);d
 <style>
 .lvl{display:flex;align-items:center;gap:8px}.lvl b{font-weight:600}.lbar{width:56px;height:6px;border-radius:6px;background:var(--soft);overflow:hidden;display:block}.lbar i{display:block;height:100%;background:var(--acc)}#lvlXp{color:var(--mute);font-size:13px}
 @media(max-width:999px){#lvlXp,.lbar{display:none}}
-.free{margin:18px 0 0;border:1px solid var(--line);border-radius:12px;padding:12px 16px}.free summary{cursor:pointer;font-weight:500;min-height:28px}.free[open] summary{margin-bottom:12px}
+.free{margin:18px 0 0;border:1px solid var(--line);border-radius:12px;padding:14px 16px}.freeh{font-family:Inter,system-ui,sans-serif;font-size:16px;font-weight:600;margin:0 0 4px}.freesub{font-size:14px;color:var(--mute);margin:0 0 10px}
 .ivc{border:1px solid var(--line);border-radius:16px;padding:20px;background:var(--bg)}.ivc h2{font-size:26px;margin-bottom:8px}
 .ivwhy{background:var(--accs);border-radius:10px;padding:10px 14px;margin:12px 0;font-size:15px}
 .ivtop{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--mute);margin-bottom:12px}.ivbar{flex:1;height:6px;background:var(--soft);border-radius:6px;overflow:hidden}.ivbar i{display:block;height:100%;background:var(--acc)}
@@ -465,6 +474,8 @@ const LS='stupeni.v1';
 const S={plans:[],cur:null,open:{},busy:null,view:'plan',aside:'days',sample:null,ai:'wait',db:null,uid:null,confirm:null,err:'',composing:false,profView:false,dict:null,listening:false,profile:emptyProfile()};
 const DIFF={easy:['Легко','g'],mid:['Средне','y'],hard:['Сложно','r']};
 function emptyProfile(){return{about:'',summary:'',strengths:[],weaknesses:[],hard:[],easy:[],unfinished:[],style:[],motivators:[],blockers:[],iv:{i:0,ans:[]},upd:0}}
+/* пример для пустого раздела: без него человек не понимает, что писать, и поля остаются пустыми (юзабилити-тест, У1) */
+const PF_EX={strengths:'быстро учусь, хорошо объясняю',weaknesses:'продажи, публичные выступления',hard:'звонки, длинные тексты',easy:'разбираться в новых программах',unfinished:'бросаю проекты через пару недель',style:'утром, в тишине, короткими подходами',motivators:'видимый прогресс, дедлайн',blockers:'соцсети, усталость после работы'};
 const PF=[['strengths','Сильные стороны','g'],['weaknesses','Слабые стороны','r'],['hard','Тяжело даются задачи','r'],['easy','Легко даются задачи','g'],['unfinished','Что часто не доделываю','y'],['style','Как мне лучше работается','y'],['motivators','Что меня мотивирует','g'],['blockers','Что сбивает с плана','r']];
 const IQ=[
 ['Чем вы сейчас занимаетесь: учёба, работа, свои проекты? Сколько часов в неделю реально свободно под цели?','Например: «Учусь на втором курсе, по вечерам подрабатываю. Свободно 8–10 часов в неделю, в основном в выходные».'],
@@ -540,7 +551,8 @@ const nid=(p,pre)=>pre+(++p.seq);
 const diffOf=t=>t.my||t.difficulty||'mid';
 const isDone=t=>t.repeat?(t.doneCount||0)>=t.repeat:(t.sub&&t.sub.length?t.sub.every(u=>u.isDone):!!t.isDone);
 function findT(p,id){for(const s of p.stages||[])for(const t of s.tasks){if(t.id===id)return{t,s};for(const u of t.sub||[])if(u.id===id)return{t:u,s,parent:t}}return null}
-function leaves(p){const out=[];(p.stages||[]).forEach((s,si)=>{const ts=[...s.tasks].sort((a,b)=>(a.priority||2)-(b.priority||2));for(const t of ts){if(t.sub&&t.sub.length)for(const u of t.sub)out.push({t:u,s,si,parent:t});else out.push({t,s,si})}});return out}
+/* задачи в порядке плана: этап за этапом, внутри этапа — как их расставил Планировщик; o — место в плане */
+function leaves(p){const out=[];(p.stages||[]).forEach((s,si)=>{for(const t of s.tasks){if(t.sub&&t.sub.length)for(const u of t.sub)out.push({t:u,s,si,parent:t,o:out.length});else out.push({t,s,si,o:out.length})}});return out}
 function normTask(p,r,base={}){
   r=r||{};
   const t={id:nid(p,'t'),title:str(r.title,160)||'Без названия',minutes:clamp(r.minutes,5,240,base.minutes||30),impact:clamp(r.impact,1,10,base.impact||5),impactWhy:str(r.impactWhy),difficulty:DIFF[r.difficulty]?r.difficulty:'mid',priority:clamp(r.priority,1,3,base.priority||2),why:str(r.why),done:str(r.done),personal:str(r.personal),trains:str(r.trains,80),uses:str(r.uses,80),repeat:clamp(r.repeat,0,60,0),gap:clamp(r.gap,1,14,7),doneCount:0,isDone:false};
@@ -549,7 +561,6 @@ function normTask(p,r,base={}){
 }
 
 /* ---------- планировщик по дням (детерминированный алгоритм) ---------- */
-const rank=x=>({hard:0,mid:1,easy:2})[diffOf(x.t)];
 function schedule(p){
   const cap=Math.round((p.ctx.hours||1)*60),off=new Set(p.off||[]),today=day0(new Date()),tk=key(today);
   const all=leaves(p);
@@ -567,13 +578,13 @@ function schedule(p){
     const fitsQ=x=>(used+x.t.minutes<=cap||!items.some(y=>!y.rec))&&hardOk(x);
     const put=x=>{items.push(x);used+=x.t.minutes;if(diffOf(x.t)==='hard')hard++};
     for(let i=0;i<rec.length;){const r=rec[i];if(r.nb<=d&&fits(r)){put(r);rec.splice(i,1);if(r.k+1<r.t.repeat)rec.push({...r,k:r.k+1,nb:addD(d,r.t.gap)})}else i++}
-    let i=0;
-    while(i<q.length&&i<4&&used<cap){
-      const x=q[i];
-      if(i>0&&x.si!==q[0].si)break;
-      if(fitsQ(x)){put(x);q.splice(i,1);if(x.t.repeat&&x.k+1<x.t.repeat)rec.push({...x,k:x.k+1,nb:addD(d,x.t.gap),rec:true})}else i++;
+    /* строго по порядку плана: следующая задача не влезает — день закрыт, задачи не перескакивают друг друга */
+    while(q.length&&used<cap){
+      const x=q[0];
+      if(!fitsQ(x))break;
+      put(x);q.shift();if(x.t.repeat&&x.k+1<x.t.repeat)rec.push({...x,k:x.k+1,nb:addD(d,x.t.gap),rec:true});
     }
-    if(items.length||key(d)===tk){items.sort((a,b)=>rank(a)-rank(b));const tr=x=>x.t.trains||(x.parent&&x.parent.trains);if(items.length>1&&tr(items[0])){const j=items.findIndex(x=>!tr(x));if(j>0){const [w]=items.splice(0,1);items.splice(j,0,w)}}days.push({d,items,used,cap})}
+    if(items.length||key(d)===tk){items.sort((a,b)=>a.o-b.o);days.push({d,items,used,cap})}
     d=addD(d,1);
   }
   const last=days.filter(x=>x.items.length).pop();
@@ -898,16 +909,26 @@ function stratCard(p,s,i){
   <details><summary>Почему это работает</summary><p>${esc(s.why)}</p></details>
   <button class="btn${on?'':' pri'}" data-act="choose" data-id="${s.id}"${on||S.busy?' disabled':''}>${on?'Выбрана':'Выбрать эту'}</button></article>`;
 }
+/* разбиение на шаги видно сразу: кнопка в строке задачи (не по наведению — на телефоне наведения нет),
+   у сложных задач она выделена; при первом плане под первой такой задачей — одна подсказка (юзабилити-тест, У1) */
+const SPLIT_ICO='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h5v-5h5v-5h5V5h3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>';
+const tipSplitSeen=()=>{try{return localStorage.getItem(LS+'.tipSplit')==='1'}catch{return true}};
+const tipSplitDone=()=>{try{localStorage.setItem(LS+'.tipSplit','1')}catch{}};
+const canSplit=(t,child)=>!child&&!(t.sub&&t.sub.length)&&!t.atomic&&!t.repeat&&!isDone(t);
+/* кнопка в строке — только у задач длиннее 25 минут: короткие ИИ и так не дробит («просто сделайте»);
+   у коротких разбиение остаётся в раскрытой задаче */
+const showSplitPill=(t,child)=>canSplit(t,child)&&t.minutes>25;
 function taskRow(t,child){
-  const d=diffOf(t),open=S.open[t.id],dn=isDone(t),hasSub=t.sub&&t.sub.length;
+  const d=diffOf(t),open=S.open[t.id],dn=isDone(t),hasSub=t.sub&&t.sub.length,sp=canSplit(t,child),busy=S.busy==='split:'+t.id;
   const tm=t.repeat?`${t.doneCount||0} из ${t.repeat} · по ${mins(t.minutes)}`:mins(hasSub?t.sub.reduce((a,u)=>a+u.minutes,0):t.minutes);
   let h=`<li class="task${dn?' dn':''}"><div class="tr"><input type="checkbox" data-act="tick" data-id="${t.id}" aria-label="Выполнено"${dn?' checked':''}${hasSub?' disabled title="Отмечайте шаги внутри"':''}>
-  <button class="tt" data-act="toggle" data-id="${t.id}" aria-expanded="${open?'true':'false'}"><span class="dot ${DIFF[d][1]}" title="${DIFF[d][0]}"></span><span class="tn">${esc(t.title)}${child&&t.first?'<span class="first">начни отсюда</span>':''}${child&&t.ifThen?`<span class="ift">${esc(t.ifThen)}</span>`:''}</span><span class="tm">${tm}</span>${child?'':`<span class="imp ${t.impact>=8?'ih':t.impact>=5?'':'il'}" title="Насколько приближает к цели">${t.impact}/10</span>`}</button></div>`;
+  <button class="tt" data-act="toggle" data-id="${t.id}" aria-expanded="${open?'true':'false'}"><span class="dot ${DIFF[d][1]}" title="${DIFF[d][0]}"></span><span class="tn">${esc(t.title)}${child&&t.first?'<span class="first">начни отсюда</span>':''}${child&&t.ifThen?`<span class="ift">${esc(t.ifThen)}</span>`:''}</span><span class="tm">${tm}</span>${child?'':`<span class="imp ${t.impact>=8?'ih':t.impact>=5?'':'il'}" title="Насколько приближает к цели">${t.impact}/10</span>`}</button>${showSplitPill(t,child)?`<button class="spl${d==='hard'?' hot':''}" data-act="split" data-id="${t.id}" title="ИИ разобьёт задачу на 2–6 простых шагов" aria-label="Разбить на шаги: ${esc(t.title)}"${S.busy?' disabled':''}>${SPLIT_ICO}<span>${busy?'Разбиваю…':'На шаги'}</span></button>`:''}</div>`;
+  if(showSplitPill(t,child)&&S.tipSplit){S.tipSplit=false;h+=`<div class="sptip" role="note"><p><b>Задача кажется большой или непонятной?</b> Нажмите «На шаги» — ИИ разобьёт её на 2–6 простых шагов, первый займёт не больше 5 минут.</p><button class="btn sm" data-act="tipSplitOk">Понятно</button></div>`}
   if(open){
     h+=`<div class="det">${t.why?`<p><b>Зачем:</b> ${esc(t.why)}</p>`:''}${t.done?`<p><b>Готово, когда:</b> ${esc(t.done)}</p>`:''}${!child&&t.impactWhy?`<p><b>Эффективность ${t.impact}/10:</b> ${esc(t.impactWhy)}</p>`:''}${t.personal?`<p class="tip"><b>С учётом профиля:</b> ${esc(t.personal)}</p>`:''}${t.repeat?`<p><b>Повторять:</b> ${t.repeat} раз, каждые ${t.gap} дн.</p>`:''}
     <div class="myd"><span>Для меня это:</span>${['easy','mid','hard'].map(k=>`<button class="dd ${DIFF[k][1]}${d===k?' on':''}" data-act="diff" data-id="${t.id}" data-v="${k}">${DIFF[k][0]}</button>`).join('')}${t.my&&t.my!==t.difficulty?`<span class="ai-note">ИИ оценил: ${DIFF[t.difficulty][0].toLowerCase()}</span>`:''}</div>
     ${t.tip?`<p class="tip">${esc(t.tip)}</p>`:''}
-    ${!child&&!hasSub&&!t.atomic&&!t.repeat?`<div><button class="btn sm" data-act="split" data-id="${t.id}"${S.busy?' disabled':''}>${S.busy==='split:'+t.id?'Разбиваю…':'Разбить на шаги'}</button></div>`:''}
+    ${sp?`<div><button class="btn sm" data-act="split" data-id="${t.id}"${S.busy?' disabled':''}>${busy?'Разбиваю…':'Разбить на шаги'}</button></div>`:''}
     ${t.atomic?`<p class="ai-note">Это уже конкретное действие — дробить дальше не нужно, просто сделайте.</p>`:''}</div>`;
   }
   if(hasSub)h+=stepsView(t);
@@ -1041,6 +1062,7 @@ function renderPlan(){
     if(p.summary)h+=`<p class="sum">${esc(p.summary)}</p>`;
     h+=`<div class="prog"><div class="pb"><i style="width:${all.length?Math.round(dn/all.length*100):0}%"></i></div><span>${dn} из ${all.length} задач · осталось около ${mins(sc.left)}</span></div>`;
     h+=`<div class="legend"><span><i class="dot g"></i>легко</span><span><i class="dot y"></i>средне</span><span><i class="dot r"></i>сложно — цвет можно поменять под себя</span><span><b class="imp ih">8/10</b> насколько задача приближает к цели</span></div>`;
+    S.tipSplit=!tipSplitSeen();
     h+=`<ol class="stages">${p.stages.map((s,i)=>`<li class="stage${s.tasks.every(isDone)?' full':''}"><div class="stn">${i+1}</div><div class="stb"><h3>${esc(s.title)}</h3>${s.goal?`<p class="sg">${esc(s.goal)}</p>`:''}<ul class="tasks">${s.tasks.map(t=>taskRow(t,false)).join('')}</ul></div></li>`).join('')}</ol>`;
   }
   el.innerHTML=h+'</section>';
@@ -1060,12 +1082,12 @@ function renderDays(){
     fit=avail?`<p class="fitno">Не успеваете к ${fmtL.format(dl)}: при ${hrs(p.ctx.hours)} ч в день план закончится ${fmtL.format(sc.end)}. Нужно около ${hrs(need)} ч в день — или попросите помощника сократить план.</p>`:`<p class="fitno">Срок цели уже прошёл. План продолжится до ${fmtL.format(sc.end)}.</p>`;
   }
   const hs=[0.5,1,1.5,2,3,4];if(!hs.includes(p.ctx.hours))hs.push(p.ctx.hours),hs.sort((a,b)=>a-b);
-  let h=`<h2>По дням</h2>${fit}<div class="ctl"><label>В день <select data-act="hours" aria-label="Часов в день">${hs.map(x=>`<option value="${x}"${x===p.ctx.hours?' selected':''}>${hrs(x)} ч</option>`).join('')}</select></label><div class="wd" role="group" aria-label="Рабочие дни">${WD.map(([n,v])=>`<button data-act="off" data-v="${v}" class="${(p.off||[]).includes(v)?'off':''}" aria-pressed="${(p.off||[]).includes(v)?'false':'true'}" title="${(p.off||[]).includes(v)?'Выходной':'Рабочий день'}">${n}</button>`).join('')}</div></div>`;
+  let h=`<h2>По дням</h2>${fit}<div class="ctl"><label>В день <select data-act="hours" aria-label="Часов в день">${hs.map(x=>`<option value="${x}"${x===p.ctx.hours?' selected':''}>${hrs(x)} ч</option>`).join('')}</select></label><div class="wd" role="group" aria-label="Рабочие дни">${WD.map(([n,v])=>`<button data-act="off" data-v="${v}" class="${(p.off||[]).includes(v)?'off':''}" aria-pressed="${(p.off||[]).includes(v)?'false':'true'}" title="${(p.off||[]).includes(v)?'Выходной':'Рабочий день'}">${n}</button>`).join('')}</div></div><p class="dlegend">Задачи идут в порядке плана. Сложность — цветом: <span class="lv-g">легко</span><span class="lv-y">средне</span><span class="lv-r">сложно</span></p>`;
   const shown=sc.days.slice(0,14),tk=key(today);
   h+=shown.map(dd=>{
     const isT=key(dd.d)===tk,done=isT?sc.doneToday:[];
-    const li=done.map(x=>`<li class="ok"><input type="checkbox" checked data-act="dtick" data-id="${x.t.id}" data-k="0" aria-label="Выполнено"><span class="dot ${DIFF[diffOf(x.t)][1]}"></span><span class="dn">${esc(x.t.title)}<small>${esc(x.s.title)}</small></span><span class="dm">${mins(x.t.minutes)}</span></li>`).join('')+
-      dd.items.map(x=>`<li><input type="checkbox" data-act="dtick" data-id="${x.t.id}" data-k="${x.k}" aria-label="Выполнено"><span class="dot ${DIFF[diffOf(x.t)][1]}"></span><span class="dn">${esc(x.t.title)}${x.t.repeat?` <em>(${x.k+1}/${x.t.repeat})</em>`:''}<small>${esc(x.s.title)}${x.parent?' · '+esc(x.parent.title):''}</small>${x.t.minutes>dd.cap?'<span class="big">Больше дневного времени — лучше разбить на шаги</span>':''}</span><span class="dm">${mins(x.t.minutes)}</span></li>`).join('');
+    const li=done.map(x=>`<li class="ok lv-${DIFF[diffOf(x.t)][1]}" title="${DIFF[diffOf(x.t)][0]}"><input type="checkbox" checked data-act="dtick" data-id="${x.t.id}" data-k="0" aria-label="Выполнено"><span class="dn">${esc(x.t.title)}<small>Этап ${x.si+1} · ${esc(x.s.title)}</small></span><span class="dm">${mins(x.t.minutes)}</span></li>`).join('')+
+      dd.items.map(x=>`<li class="lv-${DIFF[diffOf(x.t)][1]}" title="${DIFF[diffOf(x.t)][0]}"><input type="checkbox" data-act="dtick" data-id="${x.t.id}" data-k="${x.k}" aria-label="Выполнено"><span class="dn">${esc(x.t.title)}${x.t.repeat?` <em>(${x.k+1}/${x.t.repeat})</em>`:''}<small>Этап ${x.si+1} · ${esc(x.s.title)}${x.parent?' · '+esc(x.parent.title):''}</small>${x.t.minutes>dd.cap?'<span class="big">Больше дневного времени — лучше разбить на шаги</span>':''}</span><span class="dm">${mins(x.t.minutes)}</span></li>`).join('');
     return `<article class="day${isT?' today':''}"><div class="dt"><b>${dayLabel(dd.d)}</b><span>${mins(dd.used)} из ${mins(dd.cap)}</span></div><div class="load"><i class="${dd.used>dd.cap?'over':''}" style="width:${Math.min(100,Math.round(dd.used/dd.cap*100))}%"></i></div><ul>${li||'<li><span class="dn" style="color:var(--mute)">На сегодня задач нет</span></li>'}</ul></article>`;
   }).join('');
   const rest=sc.days.slice(14).filter(d=>d.items.length).length;
@@ -1099,7 +1121,7 @@ function renderProfile(){
   const f=S.profile,el=$('#profCards');
   const ta=$('#pAbout');if(document.activeElement!==ta&&ta.value!==f.about)ta.value=f.about;
   if(!(f.summary||PF.some(([k])=>f[k].length))){el.innerHTML='';return}
-  el.innerHTML=`<div class="fld" style="margin-top:22px"><span>Кратко о вас</span><input class="psum" id="pSummary" maxlength="300" value="${esc(f.summary)}"></div><div class="pgrid">${PF.map(([k,t,c])=>`<div class="pc"><h3><i class="dot ${c}"></i>${t}</h3><ul>${f[k].length?f[k].map((x,i)=>`<li>${esc(x)}<button data-act="pdel" data-k="${k}" data-i="${i}" aria-label="Убрать">×</button></li>`).join(''):'<li class="none">Пока пусто</li>'}</ul><form class="padd" data-k="${k}"><input maxlength="80" placeholder="Добавить" aria-label="Добавить: ${t}"><button class="btn sm" type="submit">+</button></form></div>`).join('')}</div>`;
+  el.innerHTML=`<div class="fld" style="margin-top:22px"><span>Кратко о вас</span><input class="psum" id="pSummary" maxlength="300" value="${esc(f.summary)}"></div><div class="pgrid">${PF.map(([k,t,c])=>`<div class="pc"><h3><i class="dot ${c}"></i>${t}</h3><ul>${f[k].length?f[k].map((x,i)=>`<li>${esc(x)}<button data-act="pdel" data-k="${k}" data-i="${i}" aria-label="Убрать">×</button></li>`).join(''):`<li class="none">Пока пусто. Например: ${PF_EX[k]}</li>`}</ul><form class="padd" data-k="${k}"><input maxlength="80" placeholder="Добавить" aria-label="Добавить: ${t}"><button class="btn sm" type="submit">+</button></form></div>`).join('')}</div>`;
 }
 function render(){renderSel();renderPlan();renderDays();renderChat();renderProfile();renderInterview();renderLayout()}
 let tt;function toast(m){const el=$('#toast');el.textContent=m;el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),2600)}
@@ -1810,7 +1832,8 @@ document.addEventListener('click',e=>{
   else if(a==='tick'){e.preventDefault();tick(id)}
   else if(a==='dtick'){e.preventDefault();tick(id,Number(b.dataset.k))}
   else if(a==='diff'){const f=findT(p,id);if(f){f.t.my=b.dataset.v;save(p)}}
-  else if(a==='split'){if(!S.busy)splitTask(id)}
+  else if(a==='split'){if(!S.busy){tipSplitDone();splitTask(id)}}
+  else if(a==='tipSplitOk'){tipSplitDone();render()}
   else if(a==='sview'){S.sview=S.sview||{};S.sview[id]=b.dataset.v;render()}
   else if(a==='guide'){openGuide(id)}
   else if(a==='gClose'){closeGuide()}

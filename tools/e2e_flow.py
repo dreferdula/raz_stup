@@ -63,9 +63,16 @@ async def main():
         ok('Первый шаг' in pops,'отметка → окно «Первый шаг» с сервера')
         await popclose(pg)
         ok('XP' in await pg.inner_text('#lvlXp') and await pg.inner_text('#lvlXp')!='0 XP','опыт: '+await pg.inner_text('#lvlXp'))
-        # разбить на шаги
-        await pg.locator('#planView .tt',has_text='Найти клиентов среди знакомых').click();await pg.wait_for_timeout(200)
-        await pg.locator('[data-act=split]').first.click();await pg.wait_for_timeout(1500)
+        # порядок «По дням» = порядок плана (юзабилити-тест, У1): номера этапов по дням не убывают (повторы привычек — с пометкой «(2/3)», их не считаем)
+        stg=[int(x.split()[1]) for x in await pg.locator('#daysPane .day li:not(.ok):not(:has(em)) small').all_inner_texts() if x.startswith('Этап ')]
+        ok(stg==sorted(stg) and len(stg)>=2,f'«По дням» идут в порядке плана: этапы {stg[:8]}')
+        ok(await pg.locator('#daysPane .dlegend').count()==1,'в «По дням» легенда сложности')
+        # разбить на шаги: кнопка видна сразу в строке задачи, при первом плане — подсказка
+        ok(await pg.locator('#planView .spl').count()>=1,'кнопка «На шаги» видна без раскрытия задачи')
+        ok(await pg.locator('#planView .sptip').count()==1,'одна подсказка про разбиение на шаги')
+        row=pg.locator('#planView li.task',has=pg.locator('.tn',has_text='Найти клиентов среди знакомых')).first
+        await row.locator('.spl').click();await pg.wait_for_timeout(1500)
+        ok(await pg.locator('#planView .sptip').count()==0,'после первого разбиения подсказка больше не показывается')
         ok(await pg.locator('.sflow .fn').count()==4,'шаги с сервера в виде схемы: '+str(await pg.locator('.sflow .fn').count()))
         await pg.locator('.stv').first.screenshot(path='shots/e2e_flow.png')
         # часы и выходные
@@ -100,7 +107,7 @@ async def main():
         h,c=await ivpos();ok(h.startswith('Вопрос 8') and c==7,f'клик по отметке — {h}')
         ok(await pg.locator('.ivdots .d.on').count()==1,'отвеченный вопрос отмечен приглушённо')
         await pg.click('[data-act=ivPause]');await pg.wait_for_timeout(200)
-        await pg.click('#freeBox summary');await pg.fill('#pAbout','Студент, делаю ИИ-сервисы для бизнеса, слабо разбираюсь в маркетинге');await pg.click('#pGo');await pg.wait_for_timeout(1500)
+        await pg.fill('#pAbout','Студент, делаю ИИ-сервисы для бизнеса, слабо разбираюсь в маркетинге');await pg.click('#pGo');await pg.wait_for_timeout(1500)
         ptxt=await pg.inner_text('#profileView');ok('пишу код на Python' in ptxt,'профиль собран на сервере')
         await pg.locator('.padd[data-k=easy] input').fill('объяснять сложное просто');await pg.press('.padd[data-k=easy] input','Enter');await pg.wait_for_timeout(800)
         ok('объяснять сложное просто' in await pg.inner_text('#profileView'),'пункт профиля добавлен вручную')

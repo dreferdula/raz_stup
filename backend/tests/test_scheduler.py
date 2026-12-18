@@ -40,10 +40,22 @@ def test_daily_capacity_and_first_long_task():
     assert plan_ids(sc)[:3] == [("2026-12-14", [("a", 0)]), ("2026-12-15", [("b", 0)]), ("2026-12-16", [("c", 0)])]
 
 
-def test_one_hard_task_per_day_and_hard_first():
+def test_one_hard_task_per_day_in_plan_order():
+    # сложность не переставляет задачи: e идёт первой, как в плане; вторая сложная — на следующий день
     sc = schedule([Stage([t("e", 20, "easy"), t("h1", 20, "hard"), t("h2", 20, "hard")])], 2, [], MON)
-    assert plan_ids(sc)[0][1] == [("h1", 0), ("e", 0)]
+    assert plan_ids(sc)[0][1] == [("e", 0), ("h1", 0)]
     assert plan_ids(sc)[1][1] == [("h2", 0)]
+
+
+def test_tasks_never_overtake_each_other():
+    """Юзабилити-тест, У1: задачи в «По дням» шли не в порядке плана и сбивали с толку.
+    Теперь ни приоритет, ни сложность, ни свободное место в дне не меняют порядок."""
+    stage = Stage([t("a", 40, priority=3), t("b", 40, "hard", priority=1), t("c", 10, priority=1), t("d", 30, "easy")])
+    sc = schedule([stage], 1, [], MON)
+    order = [i for _, items in plan_ids(sc) for i, _ in items]
+    assert order == ["a", "b", "c", "d"]
+    # c (10 мин) влезла бы в первый день после a, но не обгоняет b
+    assert plan_ids(sc)[0][1] == [("a", 0)]
 
 
 def test_days_off_skipped():
@@ -52,7 +64,7 @@ def test_days_off_skipped():
 
 
 def test_no_jumping_over_unfinished_stage():
-    # a2 не влезает в первый день; b из следующего этапа влез бы, но перескакивать этап нельзя
+    # a2 не влезает в первый день; b из следующего этапа влез бы, но обгонять задачи нельзя
     sc = schedule([Stage([t("a", 40), t("a2", 40)]), Stage([t("b", 10)])], 1, [], MON)
     assert plan_ids(sc)[0][1] == [("a", 0)]
     assert plan_ids(sc)[1][1] == [("a2", 0), ("b", 0)]
@@ -64,9 +76,10 @@ def test_repeating_task_returns_after_gap():
     assert ("r", 0) in days["2026-12-14"] and ("r", 1) in days["2026-12-16"] and ("r", 2) in days["2026-12-18"]
 
 
-def test_sandwich_training_task_not_first():
-    sc = schedule([Stage([t("w", 20, "hard", trains="маркетинг"), t("n", 20, "easy")])], 1, [], MON)
-    assert plan_ids(sc)[0][1] == [("n", 0), ("w", 0)]
+def test_day_items_follow_plan_even_with_repeats():
+    # повтор привычки из начала плана стоит в дне раньше задачи, которая в плане ниже
+    sc = schedule([Stage([t("r", 10, repeat=2, gap=1), t("x", 20), t("y", 20)])], 1, [], MON)
+    assert plan_ids(sc)[1][1][0] == ("r", 1)
 
 
 def test_subtasks_replace_parent_and_done_are_skipped():
@@ -143,7 +156,6 @@ def js_harness() -> str:
         grab("const key=", "\n"),
         grab("const diffOf=", "\n"),
         grab("function leaves(p)", "\n"),
-        grab("const rank=", "\n"),
         grab("function schedule(p){", "\n/* ---------- промпты"),
     ]
     code = "\n".join(parts).replace("today=day0(new Date())", "today=day0(new Date(2026,11,14))")
